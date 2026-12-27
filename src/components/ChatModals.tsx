@@ -130,11 +130,12 @@ export function NewChatModal({
 interface NewGroupModalProps {
   me: UserProfile;
   users: UserProfile[];
+  maxGroupMembers?: number;
   onClose: () => void;
   onCreate: (title: string, description: string, color: string, members: UserProfile[]) => Promise<void>;
 }
 
-export function NewGroupModal({ me, users, onClose, onCreate }: NewGroupModalProps) {
+export function NewGroupModal({ me, users, maxGroupMembers = 20, onClose, onCreate }: NewGroupModalProps) {
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [color, setColor] = useState(AVATAR_PALETTE[0]);
@@ -142,10 +143,11 @@ export function NewGroupModal({ me, users, onClose, onCreate }: NewGroupModalPro
   const [creating, setCreating] = useState(false);
 
   const peers = users.filter((u) => u.uid !== me.uid);
+  const maxOthers = Math.max(1, maxGroupMembers - 1);
 
   const toggle = (uid: string) => {
     setSelected((prev) =>
-      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid].slice(0, 19)
+      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid].slice(0, maxOthers)
     );
   };
 
@@ -254,13 +256,21 @@ export function NewGroupModal({ me, users, onClose, onCreate }: NewGroupModalPro
 // ─── Poll Composer Modal ────────────────────────────────────────────────
 interface PollModalProps {
   onClose: () => void;
-  onSendPoll: (question: string, options: string[], multi: boolean) => void;
+  onSendPoll: (
+    question: string,
+    options: string[],
+    multi: boolean,
+    meta?: { anonymous?: boolean; correctIndex?: number }
+  ) => void;
 }
 
 export function PollModal({ onClose, onSendPoll }: PollModalProps) {
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState(['', '']);
   const [multi, setMulti] = useState(true);
+  const [anonymous, setAnonymous] = useState(false);
+  const [quizMode, setQuizMode] = useState(false);
+  const [correctIdx, setCorrectIdx] = useState(0);
 
   const validOptions = options.map((o) => o.trim()).filter(Boolean);
 
@@ -318,20 +328,56 @@ export function PollModal({ onClose, onSendPoll }: PollModalProps) {
             )}
           </div>
 
-          <label className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 cursor-pointer pt-1">
-            <span>Allow multiple answers</span>
-            <input
-              type="checkbox"
-              checked={multi}
-              onChange={(e) => setMulti(e.target.checked)}
-              className="w-4 h-4 accent-teal-700"
-            />
-          </label>
+          <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+            <label className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <span>Allow multiple answers</span>
+              <input
+                type="checkbox"
+                checked={multi}
+                onChange={(e) => setMulti(e.target.checked)}
+                className="w-4 h-4 accent-teal-700"
+              />
+            </label>
+            <label className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <span>Anonymous voting</span>
+              <input
+                type="checkbox"
+                checked={anonymous}
+                onChange={(e) => setAnonymous(e.target.checked)}
+                className="w-4 h-4 accent-teal-700"
+              />
+            </label>
+            <label className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <span>Quiz mode (mark correct answer)</span>
+              <input
+                type="checkbox"
+                checked={quizMode}
+                onChange={(e) => setQuizMode(e.target.checked)}
+                className="w-4 h-4 accent-teal-700"
+              />
+            </label>
+            {quizMode && validOptions.length >= 2 && (
+              <select
+                value={Math.min(correctIdx, validOptions.length - 1)}
+                onChange={(e) => setCorrectIdx(Number(e.target.value))}
+                className="w-full px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs"
+              >
+                {validOptions.map((o, i) => (
+                  <option key={i} value={i}>
+                    Correct: {o}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
 
           <button
             onClick={() => {
               if (!question.trim() || validOptions.length < 2) return;
-              onSendPoll(question.trim(), validOptions, multi);
+              onSendPoll(question.trim(), validOptions, multi, {
+                anonymous,
+                ...(quizMode ? { correctIndex: Math.min(correctIdx, validOptions.length - 1) } : {}),
+              });
               onClose();
             }}
             disabled={!question.trim() || validOptions.length < 2}
@@ -348,7 +394,7 @@ export function PollModal({ onClose, onSendPoll }: PollModalProps) {
 // ─── Camera Capture Modal ───────────────────────────────────────────────
 interface CameraModalProps {
   onClose: () => void;
-  onCapture: (img: { base64: string; mimeType: string; caption: string }) => void;
+  onCapture: (img: { base64: string; mimeType: string; caption: string; viewOnce?: boolean }) => void;
 }
 
 export function CameraModal({ onClose, onCapture }: CameraModalProps) {
@@ -356,6 +402,7 @@ export function CameraModal({ onClose, onCapture }: CameraModalProps) {
   const streamRef = useRef<MediaStream | null>(null);
   const [captured, setCaptured] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
+  const [viewOnce, setViewOnce] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -390,7 +437,7 @@ export function CameraModal({ onClose, onCapture }: CameraModalProps) {
   const send = async () => {
     if (!captured) return;
     const compressed = await compressImageToBase64(captured, 1024, 0.78);
-    onCapture({ base64: compressed.base64, mimeType: compressed.mimeType, caption: caption.trim() });
+    onCapture({ base64: compressed.base64, mimeType: compressed.mimeType, caption: caption.trim(), viewOnce });
     onClose();
   };
 
@@ -412,16 +459,24 @@ export function CameraModal({ onClose, onCapture }: CameraModalProps) {
             <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
           )}
         </div>
-        <div className="p-4 flex items-center gap-3">
+        <div className="p-4 flex items-center gap-2.5 flex-wrap">
           {captured ? (
             <>
               <input
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
                 placeholder="Add caption..."
-                className="flex-1 px-3 py-2 rounded-xl bg-white/10 text-sm text-white placeholder:text-white/50"
+                className="flex-1 min-w-[140px] px-3 py-2 rounded-xl bg-white/10 text-sm text-white placeholder:text-white/50"
               />
-              <button onClick={() => setCaptured(null)} className="px-3 py-2 text-xs text-slate-300 hover:text-white">
+              <button
+                onClick={() => setViewOnce((v) => !v)}
+                className={`px-2.5 py-2 rounded-xl text-[11px] font-medium border ${
+                  viewOnce ? 'bg-teal-600 border-teal-500 text-white' : 'border-white/20 text-slate-300'
+                }`}
+              >
+                {viewOnce ? '1x ON' : '1x'}
+              </button>
+              <button onClick={() => setCaptured(null)} className="px-2.5 py-2 text-xs text-slate-300 hover:text-white">
                 Retake
               </button>
               <button onClick={send} className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-xs font-medium">

@@ -56,6 +56,26 @@ export function formatRelativeTime(ms: number): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+export function formatLastSeen(ts: unknown): string {
+  let ms = 0;
+  if (typeof ts === 'number') {
+    ms = ts;
+  } else if (ts && typeof ts === 'object' && 'toMillis' in ts && typeof (ts as { toMillis: () => number }).toMillis === 'function') {
+    ms = (ts as { toMillis: () => number }).toMillis();
+  }
+  if (!ms) return 'Offline';
+  const diff = Math.max(0, Date.now() - ms);
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'Last seen just now';
+  if (mins < 60) return `Last seen ${mins}m ago`;
+  const date = new Date(ms);
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) {
+    return `Last seen today ${date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  }
+  return `Last seen ${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+}
+
 export function initialsOf(name: string): string {
   const parts = (name || 'V').trim().split(/\s+/).filter(Boolean);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();

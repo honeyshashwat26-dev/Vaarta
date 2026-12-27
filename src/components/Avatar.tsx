@@ -66,7 +66,7 @@ export function Avatar({
       {online && !isGroup && !isSelf && (
         <span
           aria-label="Online"
-          className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-[#111A1D]"
+          className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-[#111A1D] vaarta-online-pulse"
         />
       )}
     </div>

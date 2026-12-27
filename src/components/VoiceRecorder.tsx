@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { Send, Trash2 } from 'lucide-react';
+import { Pause, Play, Send, Trash2 } from 'lucide-react';
 import { formatDuration } from '../lib/mediaUtils';
 
 interface VoiceRecorderProps {
+  maxDurationSec?: number;
   onCancel: () => void;
   onSend: (audio: { base64: string; mimeType: string; durationSec: number; peaks: number[] }) => void;
 }
 
-const MAX_RECORD_SECONDS = 45;
-
-export function VoiceRecorder({ onCancel, onSend }: VoiceRecorderProps) {
+export function VoiceRecorder({ maxDurationSec = 45, onCancel, onSend }: VoiceRecorderProps) {
   const [elapsed, setElapsed] = useState(0);
+  const [paused, setPaused] = useState(false);
   const [bars, setBars] = useState<number[]>(Array(24).fill(12));
   const [error, setError] = useState<string | null>(null);
+  const pausedRef = useRef(false);
+  const elapsedRef = useRef(0);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -56,7 +58,7 @@ export function VoiceRecorder({ onCancel, onSend }: VoiceRecorderProps) {
           analyser.getByteFrequencyData(dataArr);
           const avg = dataArr.reduce((acc, v) => acc + v, 0) / (dataArr.length || 1);
           const pct = Math.max(10, Math.min(100, Math.round((avg / 140) * 100)));
-          if (ts - lastSample > 90) {
+          if (!pausedRef.current && ts - lastSample > 90) {
             lastSample = ts;
             peaksRef.current.push(pct);
             setBars((prev) => [...prev.slice(1), pct]);
@@ -87,7 +89,7 @@ export function VoiceRecorder({ onCancel, onSend }: VoiceRecorderProps) {
           if (cancelledRef.current) return;
           const mimeType = recorder.mimeType || 'audio/webm';
           const blob = new Blob(chunksRef.current, { type: mimeType });
-          const durationSec = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+          const durationSec = Math.max(1, elapsedRef.current || Math.round((Date.now() - startedAtRef.current) / 1000));
           const arrBuf = await blob.arrayBuffer();
           const u8 = new Uint8Array(arrBuf);
           let binary = '';
@@ -117,12 +119,13 @@ export function VoiceRecorder({ onCancel, onSend }: VoiceRecorderProps) {
     start();
 
     const timer = window.setInterval(() => {
-      const secs = Math.floor((Date.now() - startedAtRef.current) / 1000);
-      setElapsed(secs);
-      if (secs >= MAX_RECORD_SECONDS && recorderRef.current?.state === 'recording') {
+      if (pausedRef.current) return;
+      elapsedRef.current += 1;
+      setElapsed(elapsedRef.current);
+      if (elapsedRef.current >= maxDurationSec && recorderRef.current && recorderRef.current.state !== 'inactive') {
         recorderRef.current.stop();
       }
-    }, 500);
+    }, 1000);
 
     return () => {
       active = false;
@@ -146,9 +149,23 @@ export function VoiceRecorder({ onCancel, onSend }: VoiceRecorderProps) {
     onCancel();
   };
 
+  const handleTogglePause = () => {
+    const rec = recorderRef.current;
+    if (!rec) return;
+    if (rec.state === 'recording') {
+      rec.pause();
+      pausedRef.current = true;
+      setPaused(true);
+    } else if (rec.state === 'paused') {
+      rec.resume();
+      pausedRef.current = false;
+      setPaused(false);
+    }
+  };
+
   const handleFinishAndSend = () => {
     cancelledRef.current = false;
-    if (recorderRef.current && recorderRef.current.state === 'recording') {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       recorderRef.current.stop();
     }
   };
@@ -175,7 +192,7 @@ export function VoiceRecorder({ onCancel, onSend }: VoiceRecorderProps) {
       </button>
 
       <div className="flex items-center gap-2 shrink-0">
-        <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
+        <span className={`w-2.5 h-2.5 rounded-full ${paused ? 'bg-amber-500' : 'bg-rose-500 animate-pulse'}`} />
         <span className="font-mono text-xs tabular-nums font-medium text-slate-800 dark:text-slate-200 w-10">
           {formatDuration(elapsed)}
         </span>
@@ -191,6 +208,15 @@ export function VoiceRecorder({ onCancel, onSend }: VoiceRecorderProps) {
           />
         ))}
       </div>
+
+      <button
+        onClick={handleTogglePause}
+        className="min-w-[36px] min-h-[36px] rounded-full flex items-center justify-center bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 shrink-0"
+        aria-label={paused ? 'Resume recording' : 'Pause recording'}
+        title={paused ? 'Resume' : 'Pause'}
+      >
+        {paused ? <Play className="w-3.5 h-3.5 ml-0.5" /> : <Pause className="w-3.5 h-3.5" />}
+      </button>
 
       <button
         onClick={handleFinishAndSend}

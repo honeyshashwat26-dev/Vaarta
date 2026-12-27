@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  BadgeCheck,
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Eye,
   Image as ImageIcon,
   Lock,
+  Pin,
   Plus,
   Send,
+  Sparkles,
   Trash2,
+  Trophy,
   Type,
+  VolumeX,
   X,
 } from 'lucide-react';
 import {
@@ -19,20 +25,69 @@ import {
 import { compressImageToBase64, formatRelativeTime } from '../lib/mediaUtils';
 import {
   STATUS_GRADIENTS,
+  type ArchivedStatusItem,
+  type EventTheme,
   type StatusFont,
   type StatusGradient,
   type StatusUpdate,
+  type UserBadge,
   type UserProfile,
 } from '../types/chat';
 import { Avatar } from './Avatar';
+import { BadgeTag } from './BadgeTag';
 
 interface StatusViewProps {
   me: UserProfile;
   statuses: StatusUpdate[];
+  disabledPostingReason?: string | null;
+  featuredStatusId?: string;
+  eventTheme?: EventTheme;
+  eventBannerText?: string;
+  leaderboardEnabled?: boolean;
+  verifiedUids?: Set<string>;
+  badgesByUid?: Map<string, UserBadge>;
+  users?: UserProfile[];
+  mutedStatusUids?: string[];
+  statusArchive?: ArchivedStatusItem[];
+  statusMood?: string;
+  onToggleMuteStatus?: (uid: string) => void;
+  onArchiveStatus?: (st: StatusUpdate) => void;
   onReplyToStatus: (authorUid: string, snippet: string) => void;
 }
 
-export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
+const EVENT_THEME_STYLES: Record<Exclude<EventTheme, 'none'>, { label: string; className: string }> = {
+  diwali: {
+    label: 'Diwali Drop',
+    className: 'bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-rose-500/15 border-amber-300/70 dark:border-amber-800/70 text-amber-900 dark:text-amber-200',
+  },
+  new_year: {
+    label: 'New Year Drop',
+    className: 'bg-gradient-to-r from-indigo-500/15 via-teal-500/15 to-emerald-500/15 border-indigo-300/70 dark:border-indigo-800/70 text-indigo-900 dark:text-indigo-200',
+  },
+  launch: {
+    label: 'Launch Day',
+    className: 'bg-gradient-to-r from-teal-500/15 via-cyan-500/15 to-emerald-500/15 border-teal-300/70 dark:border-teal-800/70 text-teal-900 dark:text-teal-200',
+  },
+};
+
+export function StatusView({
+  me,
+  statuses,
+  disabledPostingReason,
+  featuredStatusId,
+  eventTheme = 'none',
+  eventBannerText,
+  leaderboardEnabled = true,
+  verifiedUids,
+  badgesByUid,
+  users = [],
+  mutedStatusUids = [],
+  statusArchive = [],
+  statusMood,
+  onToggleMuteStatus,
+  onArchiveStatus,
+  onReplyToStatus,
+}: StatusViewProps) {
   const [composerOpen, setComposerOpen] = useState(false);
   const [mode, setMode] = useState<'text' | 'image'>('text');
   const [text, setText] = useState('');
@@ -41,6 +96,7 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
   const [privacy, setPrivacy] = useState<'all' | 'only_me'>('all');
   const [imageDataUrl, setImageDataUrl] = useState('');
   const [caption, setCaption] = useState('');
+  const [moodInput, setMoodInput] = useState(statusMood || '');
   const [posting, setPosting] = useState(false);
 
   const [viewerGroup, setViewerGroup] = useState<StatusUpdate[] | null>(null);
@@ -48,12 +104,18 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
   const [replyText, setReplyText] = useState('');
+  const [showViewersList, setShowViewersList] = useState(false);
+  const [showMuted, setShowMuted] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
+  const userNameById = new Map(users.map((u) => [u.uid, u.displayName]));
   const now = Date.now();
   const activeStatuses = statuses.filter((s) => s.expiresAtMs > now);
   const myStatuses = activeStatuses.filter((s) => s.authorUid === me.uid);
-  const othersGrouped = Array.from(
+  const spotlightStatus = featuredStatusId
+    ? activeStatuses.find((s) => s.id === featuredStatusId && s.privacy === 'all') || null
+    : null;
+  const othersAllGrouped = Array.from(
     activeStatuses
       .filter((s) => s.authorUid !== me.uid)
       .reduce((map, st) => {
@@ -64,6 +126,32 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
       }, new Map<string, StatusUpdate[]>())
       .values()
   );
+  const othersGrouped = othersAllGrouped.filter((g) => !mutedStatusUids.includes(g[0].authorUid));
+  const mutedGrouped = othersAllGrouped.filter((g) => mutedStatusUids.includes(g[0].authorUid));
+
+  // Privacy-safe Creators Leaderboard computed solely from public 24h statuses
+  const leaderboard = leaderboardEnabled
+    ? Array.from(
+        activeStatuses
+          .filter((s) => s.privacy === 'all')
+          .reduce((map, st) => {
+            const curr = map.get(st.authorUid) || {
+              uid: st.authorUid,
+              name: st.authorName,
+              color: st.authorAvatarColor,
+              stories: 0,
+              views: 0,
+            };
+            curr.stories += 1;
+            curr.views += st.viewedBy?.length || 0;
+            map.set(st.authorUid, curr);
+            return map;
+          }, new Map<string, { uid: string; name: string; color: string; stories: number; views: number }>())
+          .values()
+      )
+        .sort((a, b) => b.views - a.views || b.stories - a.stories)
+        .slice(0, 5)
+    : [];
 
   const currentStory = viewerGroup ? viewerGroup[viewerIdx] : null;
 
@@ -110,19 +198,22 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
     if (mode === 'image' && !imageDataUrl) return;
     setPosting(true);
     try {
+      const finalText = mode === 'text' ? (moodInput.trim() ? `${text.trim()}\n\n🎧 ${moodInput.trim()}` : text.trim()) : text.trim();
+      const finalCaption = mode === 'image' ? (moodInput.trim() ? `${caption.trim()} · 🎧 ${moodInput.trim()}`.trim() : caption.trim()) : caption.trim();
       await postStatusUpdate({
         author: me,
         type: mode,
-        text: text.trim(),
+        text: finalText,
         bgGradient: gradient,
         fontStyle,
         imageDataUrl: mode === 'image' ? imageDataUrl : '',
-        caption: caption.trim(),
+        caption: finalCaption,
         privacy,
       });
       setText('');
       setImageDataUrl('');
       setCaption('');
+      setMoodInput('');
       setComposerOpen(false);
     } finally {
       setPosting(false);
@@ -144,15 +235,75 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
           </p>
         </div>
         <button
-          onClick={() => setComposerOpen(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium transition-colors"
+          onClick={() => {
+            if (disabledPostingReason) return;
+            setComposerOpen(true);
+          }}
+          disabled={Boolean(disabledPostingReason)}
+          title={disabledPostingReason || 'New status update'}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium transition-colors"
         >
           <Plus className="w-4 h-4" />
           New update
         </button>
       </div>
 
+      {disabledPostingReason && (
+        <div className="mx-4 mt-3 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200">
+          {disabledPostingReason}
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto vaarta-scroll p-4 space-y-6">
+        {/* Event Drop theme banner */}
+        {eventTheme !== 'none' && (
+          <div className={`p-3 rounded-2xl border flex items-start gap-2.5 text-xs ${EVENT_THEME_STYLES[eventTheme].className}`}>
+            <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="font-semibold">{EVENT_THEME_STYLES[eventTheme].label}</p>
+              {eventBannerText && (
+                <p className="text-[11px] opacity-90 mt-0.5">{eventBannerText}</p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Featured Spotlight Story */}
+        {spotlightStatus && (
+          <section>
+            <p className="px-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 flex items-center gap-1 mb-1.5">
+              <Pin className="w-3 h-3" />
+              Featured Spotlight
+            </p>
+            <button
+              onClick={() => {
+                setViewerGroup([spotlightStatus]);
+                setViewerIdx(0);
+              }}
+              className="w-full flex items-center gap-3 p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/70 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-colors text-left"
+            >
+              <Avatar
+                name={spotlightStatus.authorName}
+                color={spotlightStatus.authorAvatarColor}
+                size="md"
+                ring="unseen"
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate flex items-center gap-1 flex-wrap">
+                  <span className="truncate">{spotlightStatus.authorName}</span>
+                  {verifiedUids?.has(spotlightStatus.authorUid) && (
+                    <BadgeCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                  )}
+                  <BadgeTag badge={badgesByUid?.get(spotlightStatus.authorUid)} />
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                  {spotlightStatus.text || spotlightStatus.caption || 'Featured photo update'}
+                </p>
+              </div>
+            </button>
+          </section>
+        )}
+
         {/* My status */}
         <section>
           <button
@@ -160,7 +311,7 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
               if (myStatuses.length > 0) {
                 setViewerGroup(myStatuses);
                 setViewerIdx(0);
-              } else {
+              } else if (!disabledPostingReason) {
                 setComposerOpen(true);
               }
             }}
@@ -228,8 +379,12 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
                       ring={allSeen ? 'seen' : 'unseen'}
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm text-slate-900 dark:text-slate-100 truncate">
-                        {latest.authorName}
+                      <p className="font-medium text-sm text-slate-900 dark:text-slate-100 truncate flex items-center gap-1 flex-wrap">
+                        <span className="truncate">{latest.authorName}</span>
+                        {verifiedUids?.has(latest.authorUid) && (
+                          <BadgeCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                        )}
+                        <BadgeTag badge={badgesByUid?.get(latest.authorUid)} />
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         {group.length} update{group.length > 1 ? 's' : ''} · {formatRelativeTime(latest.createdAtMs)}
@@ -240,7 +395,104 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
               })}
             </div>
           )}
+
+          {mutedGrouped.length > 0 && (
+            <div className="mt-3">
+              <button
+                onClick={() => setShowMuted((s) => !s)}
+                className="px-2.5 text-[11px] font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-1"
+              >
+                <VolumeX className="w-3.5 h-3.5" />
+                Muted updates ({mutedGrouped.length}) {showMuted ? '▾' : '▸'}
+              </button>
+              {showMuted && (
+                <div className="mt-1.5 space-y-1 opacity-70">
+                  {mutedGrouped.map((group) => {
+                    const latest = group[0];
+                    return (
+                      <div key={latest.authorUid} className="flex items-center justify-between gap-2 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                        <button
+                          onClick={() => {
+                            setViewerGroup(group);
+                            setViewerIdx(0);
+                          }}
+                          className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                        >
+                          <Avatar name={latest.authorName} color={latest.authorAvatarColor} size="sm" ring="seen" />
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">{latest.authorName}</span>
+                        </button>
+                        {onToggleMuteStatus && (
+                          <button
+                            onClick={() => onToggleMuteStatus(latest.authorUid)}
+                            className="text-[11px] text-teal-700 dark:text-teal-400 font-medium px-2 py-1"
+                          >
+                            Unmute
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
         </section>
+
+        {/* Status Archive / Highlights */}
+        {statusArchive.length > 0 && (
+          <section className="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
+            <p className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <Bookmark className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+              Saved highlights ({statusArchive.length})
+            </p>
+            <div className="flex gap-2 overflow-x-auto vaarta-scroll pb-1">
+              {statusArchive.slice(0, 8).map((item) => (
+                <div
+                  key={item.id}
+                  className={`w-28 h-24 shrink-0 rounded-2xl p-2.5 flex items-end text-white text-[10px] leading-snug ${
+                    STATUS_GRADIENTS[(item.bgGradient as StatusGradient) || 'teal']?.className || STATUS_GRADIENTS.teal.className
+                  }`}
+                >
+                  <p className="line-clamp-3 font-medium">{item.text || item.caption || 'Saved highlight'}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Opt-in Public Creators Leaderboard */}
+        {leaderboardEnabled && leaderboard.length > 0 && (
+          <section className="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
+            <p className="px-1 text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <Trophy className="w-3.5 h-3.5 text-amber-500" />
+              Top status creators (24h public)
+            </p>
+            <div className="space-y-1.5">
+              {leaderboard.map((entry, idx) => (
+                <div
+                  key={entry.uid}
+                  className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/60"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-4 text-[11px] font-mono font-semibold text-slate-400 tabular-nums shrink-0">
+                      {idx + 1}
+                    </span>
+                    <Avatar name={entry.name} color={entry.color} size="xs" />
+                    <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate flex items-center gap-1">
+                      <span className="truncate">{entry.name}</span>
+                      {verifiedUids?.has(entry.uid) && (
+                        <BadgeCheck className="w-3 h-3 text-teal-600 dark:text-teal-400 shrink-0" />
+                      )}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-500 tabular-nums shrink-0">
+                    {entry.views} views · {entry.stories}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <p className="px-2.5 flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
           <Lock className="w-3 h-3 shrink-0" />
@@ -373,6 +625,13 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
                 </div>
               )}
 
+              <input
+                value={moodInput}
+                onChange={(e) => setMoodInput(e.target.value.slice(0, 48))}
+                placeholder="Mood / listening to (optional, e.g. Late night lo-fi)"
+                className="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+              />
+
               <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <select
                   value={privacy}
@@ -430,6 +689,33 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              {currentStory.authorUid === me.uid && onArchiveStatus && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onArchiveStatus(currentStory);
+                  }}
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-teal-600 flex items-center justify-center"
+                  title="Save to highlights"
+                  aria-label="Save to highlights"
+                >
+                  <Bookmark className="w-4 h-4" />
+                </button>
+              )}
+              {currentStory.authorUid !== me.uid && onToggleMuteStatus && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleMuteStatus(currentStory.authorUid);
+                    setViewerGroup(null);
+                  }}
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-amber-600 flex items-center justify-center"
+                  title={mutedStatusUids.includes(currentStory.authorUid) ? 'Unmute status' : 'Mute status'}
+                  aria-label="Mute status"
+                >
+                  <VolumeX className="w-4 h-4" />
+                </button>
+              )}
               {currentStory.authorUid === me.uid && (
                 <button
                   onClick={async (e) => {
@@ -508,40 +794,80 @@ export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
           </div>
 
           {/* Bottom viewer / reply bar */}
-          <div className="px-4 py-4 pb-safe max-w-lg w-full mx-auto">
+          <div className="px-4 py-4 pb-safe max-w-lg w-full mx-auto space-y-2.5">
             {currentStory.authorUid === me.uid ? (
-              <div className="flex items-center justify-center gap-2 text-xs text-white/80">
-                <Eye className="w-4 h-4" />
-                <span className="tabular-nums">
-                  {currentStory.viewedBy.length} view{currentStory.viewedBy.length === 1 ? '' : 's'}
-                </span>
+              <div className="flex flex-col items-center gap-2">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowViewersList((s) => !s);
+                  }}
+                  className="flex items-center justify-center gap-2 text-xs text-white/85 hover:text-white"
+                >
+                  <Eye className="w-4 h-4" />
+                  <span className="tabular-nums">
+                    {currentStory.viewedBy.length} view{currentStory.viewedBy.length === 1 ? '' : 's'}
+                  </span>
+                </button>
+                {showViewersList && currentStory.viewedBy.length > 0 && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-h-28 overflow-y-auto rounded-2xl bg-white/10 backdrop-blur p-2.5 space-y-1 text-xs"
+                  >
+                    {currentStory.viewedBy.map((uid) => (
+                      <p key={uid} className="text-white/90 truncate">
+                        {uid === me.uid ? `${me.displayName} (You)` : userNameById.get(uid) || 'Vaarta user'}
+                      </p>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (!replyText.trim()) return;
-                  onReplyToStatus(currentStory.authorUid, replyText.trim());
-                  setReplyText('');
-                  setViewerGroup(null);
-                }}
-                onClick={(e) => e.stopPropagation()}
-                className="flex items-center gap-2"
-              >
-                <input
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  placeholder="Reply to status..."
-                  className="flex-1 px-4 py-2.5 rounded-full bg-white/15 placeholder:text-white/60 text-sm text-white"
-                />
-                <button
-                  type="submit"
-                  className="w-10 h-10 rounded-full bg-teal-600 hover:bg-teal-500 flex items-center justify-center"
+              <>
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex items-center justify-center gap-3"
                 >
-                  <Send className="w-4 h-4" />
-                </button>
-              </form>
+                  {['❤️', '🔥', '😂', '👏', '😮'].map((em) => (
+                    <button
+                      key={em}
+                      onClick={() => {
+                        onReplyToStatus(currentStory.authorUid, em);
+                        setViewerGroup(null);
+                      }}
+                      className="text-xl w-10 h-10 rounded-full bg-white/10 hover:bg-white/25 hover:scale-110 transition-all"
+                      aria-label={`React ${em}`}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!replyText.trim()) return;
+                    onReplyToStatus(currentStory.authorUid, replyText.trim());
+                    setReplyText('');
+                    setViewerGroup(null);
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex items-center gap-2"
+                >
+                  <input
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    placeholder="Reply to status..."
+                    className="flex-1 px-4 py-2.5 rounded-full bg-white/15 placeholder:text-white/60 text-sm text-white"
+                  />
+                  <button
+                    type="submit"
+                    className="w-10 h-10 rounded-full bg-teal-600 hover:bg-teal-500 flex items-center justify-center"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </form>
+              </>
             )}
           </div>
         </div>

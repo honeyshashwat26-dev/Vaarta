@@ -1,10 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Archive,
+  BadgeCheck,
+  Ban,
   BellOff,
   Clock,
+  Download,
+  FileText,
+  Flag,
+  Image as ImageIcon,
+  Lock,
   LogOut,
   Pin,
+  QrCode,
   ShieldCheck,
   Star,
   Trash2,
@@ -16,32 +24,46 @@ import {
   addMemberToGroup,
   deleteChat,
   leaveGroupChat,
+  loadDecryptedMediaUrl,
   removeMemberFromGroup,
   toggleMemberAdmin,
   updateChatPref,
   updateGroupSettings,
 } from '../lib/chatService';
-import { formatDisappearingLabel, formatMessageTime } from '../lib/mediaUtils';
+import { submitAbuseReport } from '../lib/adminService';
+import { formatBytes, formatDisappearingLabel, formatMessageTime } from '../lib/mediaUtils';
+import { exportChatAsJson, exportChatAsText } from '../lib/userPrefs';
 import type {
   Chat,
   ChatMember,
   DecryptedMessage,
+  UserBadge,
   UserChatPref,
+  UserClientPrefs,
   UserProfile,
+  WallpaperOption,
 } from '../types/chat';
 import { Avatar } from './Avatar';
+import { BadgeTag } from './BadgeTag';
 
 interface ChatInfoDrawerProps {
   chat: Chat;
   me: UserProfile;
   peer?: UserProfile;
+  isPeerVerified?: boolean;
+  badgesByUid?: Map<string, UserBadge>;
+  maxGroupMembers?: number;
   members: ChatMember[];
   allUsers: UserProfile[];
   messages: DecryptedMessage[];
   chatPref?: UserChatPref;
+  clientPrefs?: UserClientPrefs;
   aesKey: CryptoKey | null;
   onClose: () => void;
   onOpenSafetyNumber: (peer: UserProfile) => void;
+  onOpenImage: (url: string, caption?: string) => void;
+  onUpdateClientPrefs?: (patch: Partial<UserClientPrefs>) => void;
+  onOpenQr?: () => void;
   onChatDeletedOrLeft: () => void;
   onToast: (msg: string) => void;
 }
@@ -50,26 +72,55 @@ export function ChatInfoDrawer({
   chat,
   me,
   peer,
+  isPeerVerified,
+  badgesByUid,
+  maxGroupMembers = 20,
   members,
   allUsers,
   messages,
   chatPref,
+  clientPrefs,
   aesKey,
   onClose,
   onOpenSafetyNumber,
+  onOpenImage,
+  onUpdateClientPrefs,
+  onOpenQr,
   onChatDeletedOrLeft,
   onToast,
 }: ChatInfoDrawerProps) {
-  const [tab, setTab] = useState<'overview' | 'starred'>('overview');
+  const [tab, setTab] = useState<'overview' | 'media' | 'starred'>('overview');
   const [editingTitle, setEditingTitle] = useState(chat.title);
   const [editingDesc, setEditingDesc] = useState(chat.description);
   const [addingOpen, setAddingOpen] = useState(false);
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reporting, setReporting] = useState(false);
 
   const isAdmin = chat.adminUids.includes(me.uid);
   const displayName =
     chat.type === 'self' ? 'Notes to Self' : chat.type === 'group' ? chat.title : peer?.displayName || 'Contact';
   const starredMessages = messages.filter((m) => (m.starredBy || []).includes(me.uid) && !m.deletedForEveryone);
+  const photoMessages = messages.filter((m) => m.type === 'image' && m.mediaId && !m.deletedForEveryone);
+  const fileMessages = messages.filter((m) => m.type === 'file' && m.mediaId && !m.deletedForEveryone);
   const candidatesToAdd = allUsers.filter((u) => !chat.memberUids.includes(u.uid));
+
+  useEffect(() => {
+    if (tab !== 'media' || !aesKey) return;
+    let alive = true;
+    photoMessages.forEach((m) => {
+      if (photoUrls[m.id]) return;
+      loadDecryptedMediaUrl(chat.id, m.mediaId, aesKey).then((url) => {
+        if (alive && url) {
+          setPhotoUrls((prev) => ({ ...prev, [m.id]: url }));
+        }
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [tab, photoMessages.length, aesKey, chat.id]);
 
   const saveGroupInfo = async () => {
     if (!editingTitle.trim()) return;
@@ -96,7 +147,7 @@ export function ChatInfoDrawer({
 
       {/* Tabs */}
       <div className="px-4 pt-3">
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80">
           <button
             onClick={() => setTab('overview')}
             className={`py-1.5 text-xs font-medium rounded-lg ${
@@ -105,7 +156,17 @@ export function ChatInfoDrawer({
                 : 'text-slate-600 dark:text-slate-400'
             }`}
           >
-            Overview
+            Info
+          </button>
+          <button
+            onClick={() => setTab('media')}
+            className={`py-1.5 text-xs font-medium rounded-lg ${
+              tab === 'media'
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            Media ({photoMessages.length + fileMessages.length})
           </button>
           <button
             onClick={() => setTab('starred')}
@@ -121,7 +182,80 @@ export function ChatInfoDrawer({
       </div>
 
       <div className="flex-1 overflow-y-auto vaarta-scroll p-4 space-y-5">
-        {tab === 'starred' ? (
+        {tab === 'media' ? (
+          photoMessages.length === 0 && fileMessages.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-400">
+              <ImageIcon className="w-6 h-6 mx-auto mb-2 opacity-50" />
+              Encrypted photos and documents shared here will appear in this gallery.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {photoMessages.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Photos ({photoMessages.length})
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {photoMessages.map((m) => (
+                      <button
+                        key={m.id}
+                        onClick={() => photoUrls[m.id] && onOpenImage(photoUrls[m.id], m.payload?.caption)}
+                        className="aspect-square rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-800"
+                      >
+                        {photoUrls[m.id] ? (
+                          <img
+                            src={photoUrls[m.id]}
+                            alt={m.payload?.caption || 'Photo'}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-slate-400">
+                            <ImageIcon className="w-4 h-4" />
+                          </div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {fileMessages.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Documents ({fileMessages.length})
+                  </p>
+                  <div className="space-y-1.5">
+                    {fileMessages.map((m) => (
+                      <button
+                        key={m.id}
+                        onClick={async () => {
+                          const url = await loadDecryptedMediaUrl(chat.id, m.mediaId, aesKey);
+                          if (!url) return;
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = m.payload?.fileName || 'vaarta-file';
+                          a.click();
+                        }}
+                        className="w-full flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 text-left hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        <FileText className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                            {m.payload?.fileName || 'Document'}
+                          </p>
+                          <p className="text-[10px] text-slate-400 tabular-nums">
+                            {formatBytes(m.mediaSize)}
+                          </p>
+                        </div>
+                        <Download className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        ) : tab === 'starred' ? (
           starredMessages.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400">
               <Star className="w-6 h-6 mx-auto mb-2 opacity-50" />
@@ -157,8 +291,14 @@ export function ChatInfoDrawer({
                 isGroup={chat.type === 'group'}
                 isSelf={chat.type === 'self'}
               />
-              <h4 className="mt-3 font-display font-semibold text-base text-slate-900 dark:text-slate-100">
-                {displayName}
+              <h4 className="mt-3 font-display font-semibold text-base text-slate-900 dark:text-slate-100 flex items-center justify-center gap-1 flex-wrap">
+                <span>{displayName}</span>
+                {chat.type === 'direct' && isPeerVerified && (
+                  <BadgeCheck className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                )}
+                {chat.type === 'direct' && peer && (
+                  <BadgeTag badge={badgesByUid?.get(peer.uid)} />
+                )}
               </h4>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 max-w-[240px]">
                 {chat.type === 'direct'
@@ -246,6 +386,105 @@ export function ChatInfoDrawer({
                   <span className="text-slate-500">{formatDisappearingLabel(chat.disappearingHours)}</span>
                 )}
               </div>
+
+              {/* Pinned message summary */}
+              {clientPrefs?.pinnedMessageByChat?.[chat.id] && (
+                <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/60 text-xs space-y-0.5">
+                  <p className="font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1">
+                    <Pin className="w-3 h-3" /> Pinned message
+                  </p>
+                  <p className="text-slate-700 dark:text-slate-300 line-clamp-2">
+                    {clientPrefs.pinnedMessageByChat[chat.id].snippet}
+                  </p>
+                </div>
+              )}
+
+              {/* Per-chat Wallpaper */}
+              {clientPrefs && onUpdateClientPrefs && (
+                <div className="space-y-1.5">
+                  <p className="text-xs text-slate-600 dark:text-slate-400">Chat wallpaper</p>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {(['pattern', 'clean', 'sage', 'dusk'] as WallpaperOption[]).map((w) => {
+                      const active = clientPrefs.chatWallpapers?.[chat.id] === w;
+                      return (
+                        <button
+                          key={w}
+                          onClick={() =>
+                            onUpdateClientPrefs({
+                              chatWallpapers: { ...clientPrefs.chatWallpapers, [chat.id]: w },
+                            })
+                          }
+                          className={`py-1.5 rounded-lg border text-[10px] font-medium capitalize ${
+                            active
+                              ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300'
+                              : 'border-slate-200 dark:border-slate-800 text-slate-500'
+                          }`}
+                        >
+                          {w}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Quick Actions: Lock, QR Invite, Export */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                {clientPrefs && onUpdateClientPrefs && (
+                  <button
+                    onClick={() => {
+                      const locked = clientPrefs.lockedChatIds.includes(chat.id);
+                      if (!locked && !clientPrefs.appLockPin) {
+                        onToast('Set an App Lock PIN in Settings first.');
+                        return;
+                      }
+                      onUpdateClientPrefs({
+                        lockedChatIds: locked
+                          ? clientPrefs.lockedChatIds.filter((id) => id !== chat.id)
+                          : [...clientPrefs.lockedChatIds, chat.id],
+                      });
+                      onToast(locked ? 'Chat unlocked from vault' : 'Chat hidden in PIN Vault');
+                    }}
+                    className={`flex items-center justify-center gap-1.5 py-2 rounded-xl border text-[11px] font-medium ${
+                      clientPrefs.lockedChatIds.includes(chat.id)
+                        ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300'
+                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    {clientPrefs.lockedChatIds.includes(chat.id) ? 'In Vault' : 'Hide in Vault'}
+                  </button>
+                )}
+                {onOpenQr && (
+                  <button
+                    onClick={onOpenQr}
+                    className="flex items-center justify-center gap-1.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    Invite &amp; QR
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    exportChatAsText(displayName, messages);
+                    onToast('Exported as .txt');
+                  }}
+                  className="flex items-center justify-center gap-1.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export .txt
+                </button>
+                <button
+                  onClick={() => {
+                    exportChatAsJson(displayName, messages);
+                    onToast('Exported as .json');
+                  }}
+                  className="flex items-center justify-center gap-1.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Export .json
+                </button>
+              </div>
             </div>
 
             {/* Group controls */}
@@ -309,6 +548,10 @@ export function ChatInfoDrawer({
                         <button
                           key={u.uid}
                           onClick={async () => {
+                            if (chat.memberUids.length >= maxGroupMembers) {
+                              onToast(`Group member limit (${maxGroupMembers}) reached.`);
+                              return;
+                            }
                             await addMemberToGroup(chat, me, u, aesKey);
                             setAddingOpen(false);
                             onToast(`Added ${u.displayName}`);
@@ -328,8 +571,9 @@ export function ChatInfoDrawer({
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Avatar name={m.displayName} color={m.avatarColor} size="sm" />
                           <div className="min-w-0">
-                            <p className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">
-                              {m.displayName} {m.uid === me.uid ? '(You)' : ''}
+                            <p className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate flex items-center gap-1 flex-wrap">
+                              <span className="truncate">{m.displayName} {m.uid === me.uid ? '(You)' : ''}</span>
+                              <BadgeTag badge={badgesByUid?.get(m.uid)} />
                             </p>
                             <p className="text-[10px] text-slate-400 capitalize">{m.role}</p>
                           </div>
@@ -360,6 +604,81 @@ export function ChatInfoDrawer({
 
             {/* Danger actions */}
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1">
+              {chat.type === 'direct' && peer && clientPrefs && onUpdateClientPrefs && (
+                <button
+                  onClick={() => {
+                    const isBlocked = clientPrefs.blockedUids.includes(peer.uid);
+                    onUpdateClientPrefs({
+                      blockedUids: isBlocked
+                        ? clientPrefs.blockedUids.filter((id) => id !== peer.uid)
+                        : [...clientPrefs.blockedUids, peer.uid],
+                    });
+                    onToast(isBlocked ? `Unblocked ${peer.displayName}` : `Blocked ${peer.displayName}`);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                >
+                  <Ban className="w-4 h-4" />
+                  {clientPrefs.blockedUids.includes(peer.uid) ? 'Unblock contact' : 'Block contact'}
+                </button>
+              )}
+              {chat.type !== 'self' && (
+                <div className="space-y-2">
+                  <button
+                    onClick={() => setReportOpen((o) => !o)}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                  >
+                    <Flag className="w-4 h-4" />
+                    Report {chat.type === 'group' ? 'group' : 'contact'}
+                  </button>
+                  {reportOpen && (
+                    <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-2">
+                      <textarea
+                        value={reportReason}
+                        onChange={(e) => setReportReason(e.target.value.slice(0, 300))}
+                        placeholder="Briefly describe the issue (spam, harassment, etc.)..."
+                        rows={2}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-xs resize-none"
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          onClick={() => {
+                            setReportOpen(false);
+                            setReportReason('');
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-[11px] text-slate-500"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          disabled={reporting || reportReason.trim().length < 3}
+                          onClick={async () => {
+                            setReporting(true);
+                            try {
+                              await submitAbuseReport({
+                                reporter: me,
+                                targetType: chat.type === 'group' ? 'group' : 'user',
+                                targetId: chat.type === 'group' ? chat.id : peer?.uid || chat.id,
+                                targetLabel: displayName,
+                                reason: reportReason,
+                              });
+                              setReportOpen(false);
+                              setReportReason('');
+                              onToast('Report submitted to platform admins');
+                            } catch {
+                              onToast('Could not submit report right now.');
+                            } finally {
+                              setReporting(false);
+                            }
+                          }}
+                          className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-[11px] font-medium"
+                        >
+                          Submit
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               {chat.type === 'group' && (
                 <button
                   onClick={async () => {

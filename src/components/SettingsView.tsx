@@ -1,15 +1,20 @@
 import { useState } from 'react';
 import {
+  AtSign,
+  Ban,
+  Bell,
   Check,
   Copy,
   Download,
   KeyRound,
+  Lock,
   LogOut,
   Moon,
   RefreshCw,
   ShieldCheck,
   Sun,
   Upload,
+  Zap,
 } from 'lucide-react';
 import {
   ensureIdentityKeys,
@@ -26,6 +31,7 @@ import {
 import {
   AVATAR_PALETTE,
   type ThemeOption,
+  type UserClientPrefs,
   type UserPrivateInfo,
   type UserProfile,
   type WallpaperOption,
@@ -35,8 +41,16 @@ import { Avatar } from './Avatar';
 interface SettingsViewProps {
   me: UserProfile;
   privateInfo: UserPrivateInfo;
+  clientPrefs?: UserClientPrefs;
+  users?: UserProfile[];
+  reservedHandles?: string[];
+  isAdmin?: boolean;
+  profileLocked?: boolean;
   onProfileUpdated: (profile: UserProfile) => void;
   onPrefsUpdated: (prefs: UserPrivateInfo) => void;
+  onUpdateClientPrefs?: (patch: Partial<UserClientPrefs>) => void;
+  onOpenQuickReplies?: () => void;
+  onOpenReminders?: () => void;
   onSignOut: () => void;
   onToast: (msg: string) => void;
 }
@@ -44,12 +58,21 @@ interface SettingsViewProps {
 export function SettingsView({
   me,
   privateInfo,
+  clientPrefs,
+  users = [],
+  reservedHandles = [],
+  isAdmin = false,
+  profileLocked = false,
   onProfileUpdated,
   onPrefsUpdated,
+  onUpdateClientPrefs,
+  onOpenQuickReplies,
+  onOpenReminders,
   onSignOut,
   onToast,
 }: SettingsViewProps) {
   const [name, setName] = useState(me.displayName);
+  const [handleDraft, setHandleDraft] = useState(me.handle);
   const [about, setAbout] = useState(me.about);
   const [color, setColor] = useState(me.avatarColor);
   const [saving, setSaving] = useState(false);
@@ -57,19 +80,93 @@ export function SettingsView({
   const [backupPass, setBackupPass] = useState('');
   const [restorePass, setRestorePass] = useState('');
   const [showKeyTools, setShowKeyTools] = useState(false);
+  const [pinDraft, setPinDraft] = useState('');
+  const [moodDraft, setMoodDraft] = useState(clientPrefs?.statusMood || '');
+  const [moodHours, setMoodHours] = useState(4);
+
+  // Built-in core reserved usernames combined with admin-configured list
+  const allReservedHandles = new Set(
+    [
+      'admin',
+      'administrator',
+      'support',
+      'vaarta',
+      'superadmin',
+      'official',
+      'mod',
+      'moderator',
+      'system',
+      'security',
+      'root',
+      'help',
+      'staff',
+      'team',
+      'founder',
+      'shaswat',
+      'centralhead',
+      ...reservedHandles,
+    ].map((h) => h.trim().toLowerCase().replace(/^@/, ''))
+  );
+
+  const normalizedHandle = handleDraft
+    .toLowerCase()
+    .replace(/^@/, '')
+    .replace(/[^a-z0-9_]/g, '')
+    .slice(0, 28);
+
+  const isHandleChanged = normalizedHandle !== me.handle.toLowerCase();
+  const isHandleTooShort = normalizedHandle.length < 3;
+  const isHandleReserved = allReservedHandles.has(normalizedHandle);
+  const isHandleTaken = users.some(
+    (u) => u.uid !== me.uid && u.handle.toLowerCase() === normalizedHandle
+  );
+  const handleStatus: 'current' | 'invalid' | 'reserved' | 'taken' | 'available' = !isHandleChanged
+    ? 'current'
+    : isHandleTooShort
+      ? 'invalid'
+      : isHandleReserved && !isAdmin
+        ? 'reserved'
+        : isHandleTaken
+          ? 'taken'
+          : 'available';
 
   const handleSaveProfile = async () => {
-    if (!name.trim()) return;
+    if (profileLocked && !isAdmin) {
+      onToast('Your profile and username are currently locked by moderation.');
+      return;
+    }
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    if (!isAdmin && allReservedHandles.has(trimmed.toLowerCase())) {
+      onToast(`"${trimmed}" is a reserved official name.`);
+      return;
+    }
+    if (isHandleChanged) {
+      if (isHandleTooShort) {
+        onToast('Username must be at least 3 characters (letters, numbers, _).');
+        return;
+      }
+      if (isHandleReserved && !isAdmin) {
+        onToast(`@${normalizedHandle} is reserved for Vaarta official accounts.`);
+        return;
+      }
+      if (isHandleTaken) {
+        onToast(`@${normalizedHandle} is already taken. Try another!`);
+        return;
+      }
+    }
     setSaving(true);
     try {
       const next = {
-        displayName: name.trim().slice(0, 60),
+        displayName: trimmed.slice(0, 60),
+        handle: isHandleChanged ? normalizedHandle : me.handle,
         about: about.trim().slice(0, 160),
         avatarColor: color,
       };
       await updateUserProfile(me.uid, next);
       onProfileUpdated({ ...me, ...next });
-      onToast('Profile saved');
+      setHandleDraft(next.handle);
+      onToast(isHandleChanged ? `Username updated to @${next.handle}` : 'Profile saved');
     } finally {
       setSaving(false);
     }
@@ -179,15 +276,78 @@ export function SettingsView({
           </div>
 
           <div className="space-y-3">
+            {profileLocked && !isAdmin && (
+              <div className="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200 flex items-center gap-2">
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span>Profile &amp; username editing is locked by moderation.</span>
+              </div>
+            )}
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Display name
               </label>
               <input
                 value={name}
+                disabled={profileLocked && !isAdmin}
                 onChange={(e) => setName(e.target.value.slice(0, 60))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-slate-100 disabled:opacity-55 transition-colors"
               />
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Custom username
+                </label>
+                {handleStatus === 'available' && (
+                  <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 vaarta-pop">
+                    <Check className="w-3 h-3" /> Available
+                  </span>
+                )}
+                {handleStatus === 'reserved' && (
+                  <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 vaarta-pop">
+                    <Lock className="w-3 h-3" /> Reserved name
+                  </span>
+                )}
+                {handleStatus === 'taken' && (
+                  <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400 vaarta-pop">
+                    Already taken
+                  </span>
+                )}
+                {handleStatus === 'invalid' && (
+                  <span className="text-[11px] text-slate-400">
+                    Min 3 chars (a-z, 0-9, _)
+                  </span>
+                )}
+              </div>
+              <div className="relative">
+                <AtSign className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={normalizedHandle}
+                  disabled={profileLocked && !isAdmin}
+                  onChange={(e) =>
+                    setHandleDraft(
+                      e.target.value
+                        .toLowerCase()
+                        .replace(/^@/, '')
+                        .replace(/[^a-z0-9_]/g, '')
+                        .slice(0, 28)
+                    )
+                  }
+                  placeholder="your_username"
+                  className={`w-full pl-8 pr-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 font-mono text-sm text-slate-900 dark:text-slate-100 disabled:opacity-55 transition-colors border ${
+                    handleStatus === 'available'
+                      ? 'border-emerald-500/60'
+                      : handleStatus === 'reserved' || handleStatus === 'taken'
+                        ? 'border-rose-400/70'
+                        : 'border-transparent'
+                  }`}
+                />
+              </div>
+              <p className="text-[10px] text-slate-400 mt-1">
+                {isHandleReserved && isAdmin
+                  ? 'Reserved system handle — claimable by admin.'
+                  : 'Used in your invite link. Official names like @admin, @vaarta, and @support are reserved.'}
+              </p>
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
@@ -195,8 +355,9 @@ export function SettingsView({
               </label>
               <input
                 value={about}
+                disabled={profileLocked && !isAdmin}
                 onChange={(e) => setAbout(e.target.value.slice(0, 160))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-slate-100 disabled:opacity-55 transition-colors"
               />
             </div>
             <div>
@@ -208,8 +369,8 @@ export function SettingsView({
                   <button
                     key={hex}
                     onClick={() => setColor(hex)}
-                    className={`w-6 h-6 rounded-full ${
-                      color === hex ? 'ring-2 ring-teal-600 ring-offset-2 dark:ring-offset-[#111A1D]' : ''
+                    className={`w-6 h-6 rounded-full vaarta-press ${
+                      color === hex ? 'ring-2 ring-teal-600 ring-offset-2 dark:ring-offset-[#111A1D] scale-110' : 'hover:scale-105'
                     }`}
                     style={{ backgroundColor: hex }}
                     aria-label={`Select color ${hex}`}
@@ -219,8 +380,14 @@ export function SettingsView({
             </div>
             <button
               onClick={handleSaveProfile}
-              disabled={saving}
-              className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium transition-colors"
+              disabled={
+                saving ||
+                (profileLocked && !isAdmin) ||
+                handleStatus === 'reserved' ||
+                handleStatus === 'taken' ||
+                handleStatus === 'invalid'
+              }
+              className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-45 text-white text-xs font-medium vaarta-press"
             >
               {saving ? 'Saving...' : 'Save profile'}
             </button>
@@ -305,6 +472,308 @@ export function SettingsView({
             </select>
           </div>
         </section>
+
+        {/* Client Personalization, Privacy, Notifications, App Lock */}
+        {clientPrefs && onUpdateClientPrefs && (
+          <>
+            {/* Status Mood with auto-clear */}
+            <section className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Custom status mood
+              </h3>
+              <div className="flex gap-2">
+                <input
+                  value={moodDraft}
+                  onChange={(e) => setMoodDraft(e.target.value.slice(0, 48))}
+                  placeholder="Focusing, Traveling, On Chai..."
+                  className="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                />
+                <select
+                  value={moodHours}
+                  onChange={(e) => setMoodHours(Number(e.target.value))}
+                  className="px-2 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs"
+                >
+                  <option value={1}>1h</option>
+                  <option value={4}>4h</option>
+                  <option value={24}>24h</option>
+                  <option value={0}>Keep</option>
+                </select>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    onUpdateClientPrefs({
+                      statusMood: moodDraft.trim(),
+                      statusMoodExpiresAtMs: moodHours > 0 ? Date.now() + moodHours * 3600_000 : 0,
+                    });
+                    onToast(moodDraft.trim() ? 'Status mood updated' : 'Status mood cleared');
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-medium"
+                >
+                  Set mood
+                </button>
+                {clientPrefs.statusMood && (
+                  <button
+                    onClick={() => {
+                      setMoodDraft('');
+                      onUpdateClientPrefs({ statusMood: '', statusMoodExpiresAtMs: 0 });
+                    }}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </section>
+
+            {/* Display & Accessibility */}
+            <section className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Display &amp; Accessibility
+              </h3>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-700 dark:text-slate-300">Message font size</span>
+                <div className="flex gap-1">
+                  {(['sm', 'md', 'lg'] as const).map((sz) => (
+                    <button
+                      key={sz}
+                      onClick={() => onUpdateClientPrefs({ fontSize: sz })}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] uppercase ${
+                        clientPrefs.fontSize === sz
+                          ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-500'
+                      }`}
+                    >
+                      {sz}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-700 dark:text-slate-300">Bubble density</span>
+                <select
+                  value={clientPrefs.density}
+                  onChange={(e) => onUpdateClientPrefs({ density: e.target.value as 'compact' | 'comfortable' })}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs"
+                >
+                  <option value="comfortable">Comfortable</option>
+                  <option value="compact">Compact</option>
+                </select>
+              </div>
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <span className="text-sm text-slate-800 dark:text-slate-200">High contrast mode</span>
+                <input
+                  type="checkbox"
+                  checked={clientPrefs.highContrast}
+                  onChange={(e) => onUpdateClientPrefs({ highContrast: e.target.checked })}
+                  className="w-4 h-4 accent-teal-700"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <span className="text-sm text-slate-800 dark:text-slate-200">Reduce motion</span>
+                <input
+                  type="checkbox"
+                  checked={clientPrefs.reducedMotion}
+                  onChange={(e) => onUpdateClientPrefs({ reducedMotion: e.target.checked })}
+                  className="w-4 h-4 accent-teal-700"
+                />
+              </label>
+            </section>
+
+            {/* Notifications & Quiet Hours */}
+            <section className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <Bell className="w-3.5 h-3.5" />
+                Notifications &amp; Quiet Hours
+              </h3>
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <span className="text-sm text-slate-800 dark:text-slate-200">Desktop notifications</span>
+                <input
+                  type="checkbox"
+                  checked={clientPrefs.desktopNotifications}
+                  onChange={async (e) => {
+                    const enable = e.target.checked;
+                    if (enable && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                      await Notification.requestPermission();
+                    }
+                    onUpdateClientPrefs({ desktopNotifications: enable });
+                  }}
+                  className="w-4 h-4 accent-teal-700"
+                />
+              </label>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-700 dark:text-slate-300">Notification tone</span>
+                <select
+                  value={clientPrefs.customNotifyTone}
+                  onChange={(e) => onUpdateClientPrefs({ customNotifyTone: e.target.value as UserClientPrefs['customNotifyTone'] })}
+                  className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs"
+                >
+                  <option value="default">Default</option>
+                  <option value="soft">Soft pop</option>
+                  <option value="chime">Chime</option>
+                  <option value="mute">Muted</option>
+                </select>
+              </div>
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <span className="text-sm text-slate-800 dark:text-slate-200">Quiet Hours (DND)</span>
+                <input
+                  type="checkbox"
+                  checked={clientPrefs.quietHoursEnabled}
+                  onChange={(e) => onUpdateClientPrefs({ quietHoursEnabled: e.target.checked })}
+                  className="w-4 h-4 accent-teal-700"
+                />
+              </label>
+              {clientPrefs.quietHoursEnabled && (
+                <div className="flex items-center gap-2 text-xs">
+                  <input
+                    type="time"
+                    value={clientPrefs.quietStart}
+                    onChange={(e) => onUpdateClientPrefs({ quietStart: e.target.value })}
+                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800"
+                  />
+                  <span className="text-slate-400">to</span>
+                  <input
+                    type="time"
+                    value={clientPrefs.quietEnd}
+                    onChange={(e) => onUpdateClientPrefs({ quietEnd: e.target.value })}
+                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800"
+                  />
+                </div>
+              )}
+            </section>
+
+            {/* Granular Privacy & Blocked Users */}
+            <section className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Granular Privacy
+              </h3>
+              {(
+                [
+                  ['privacyLastSeen', 'Last seen & online'],
+                  ['privacyPhoto', 'Profile photo'],
+                  ['privacyAbout', 'About bio'],
+                ] as const
+              ).map(([key, label]) => (
+                <div key={key} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-700 dark:text-slate-300">{label}</span>
+                  <select
+                    value={clientPrefs[key]}
+                    onChange={(e) =>
+                      onUpdateClientPrefs({ [key]: e.target.value as 'everyone' | 'contacts' | 'nobody' })
+                    }
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs"
+                  >
+                    <option value="everyone">Everyone</option>
+                    <option value="contacts">Contacts</option>
+                    <option value="nobody">Nobody</option>
+                  </select>
+                </div>
+              ))}
+              {clientPrefs.blockedUids.length > 0 && (
+                <div className="pt-1 space-y-1.5">
+                  <p className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+                    <Ban className="w-3 h-3" /> Blocked users ({clientPrefs.blockedUids.length})
+                  </p>
+                  {clientPrefs.blockedUids.map((uid) => {
+                    const u = users.find((x) => x.uid === uid);
+                    return (
+                      <div key={uid} className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900">
+                        <span className="truncate">{u?.displayName || uid}</span>
+                        <button
+                          onClick={() =>
+                            onUpdateClientPrefs({ blockedUids: clientPrefs.blockedUids.filter((id) => id !== uid) })
+                          }
+                          className="text-teal-700 dark:text-teal-400 font-medium"
+                        >
+                          Unblock
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* App Lock PIN */}
+            <section className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5" />
+                App Lock PIN &amp; Vault
+              </h3>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  value={pinDraft}
+                  onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder={clientPrefs.appLockPin ? 'New 4-6 digit PIN' : 'Set 4-6 digit PIN'}
+                  className="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono"
+                />
+                <button
+                  onClick={() => {
+                    if (pinDraft.length < 4) {
+                      onToast('PIN must be 4–6 digits.');
+                      return;
+                    }
+                    onUpdateClientPrefs({ appLockPin: pinDraft });
+                    setPinDraft('');
+                    onToast('App Lock PIN saved');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-medium"
+                >
+                  Save
+                </button>
+              </div>
+              {clientPrefs.appLockPin && (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <select
+                    value={clientPrefs.autoLockMinutes}
+                    onChange={(e) => onUpdateClientPrefs({ autoLockMinutes: Number(e.target.value) })}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs"
+                  >
+                    <option value={1}>Auto-lock: 1m</option>
+                    <option value={5}>Auto-lock: 5m</option>
+                    <option value={15}>Auto-lock: 15m</option>
+                    <option value={0}>Auto-lock: Off</option>
+                  </select>
+                  <button
+                    onClick={() => {
+                      onUpdateClientPrefs({ appLockPin: '' });
+                      onToast('App Lock PIN removed');
+                    }}
+                    className="text-rose-600 dark:text-rose-400 font-medium"
+                  >
+                    Remove PIN
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* Quick productivity shortcuts */}
+            {(onOpenQuickReplies || onOpenReminders) && (
+              <section className="pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+                {onOpenQuickReplies && (
+                  <button
+                    onClick={onOpenQuickReplies}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                    Quick replies
+                  </button>
+                )}
+                {onOpenReminders && (
+                  <button
+                    onClick={onOpenReminders}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <Bell className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    Reminders ({clientPrefs.reminders.filter((r) => !r.done).length})
+                  </button>
+                )}
+              </section>
+            )}
+          </>
+        )}
 
         {/* E2EE Security Keys */}
         <section className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3">

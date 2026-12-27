@@ -218,6 +218,195 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["candidate", "sdpMid", "sdpMLineIndex", "senderUid", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Delegated ops admin, moderator, or super admin role record controlled solely by the Central Head.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "moderator"] },
+        "assignedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "assignedBy", "createdAt"]
+    },
+    "SuspensionRecord": {
+      "title": "SuspensionRecord",
+      "description": "Indefinite or timed account suspension blocking creation of new chats, messages, statuses, calls, and reports.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "reason": { "type": "string", "maxLength": 240 },
+        "active": { "type": "boolean" },
+        "expiresAtMs": { "type": "number" },
+        "suspendedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "reason", "active", "expiresAtMs", "suspendedBy", "createdAt"]
+    },
+    "VerifiedUser": {
+      "title": "VerifiedUser",
+      "description": "Official verification badge granted by ops admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "verified": { "type": "boolean" },
+        "verifiedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "verified", "verifiedBy", "createdAt"]
+    },
+    "ShadowLimitRecord": {
+      "title": "ShadowLimitRecord",
+      "description": "Soft rate-limit restricting creation of new groups and public statuses while keeping existing chats active.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 60 },
+        "reason": { "type": "string", "maxLength": 240 },
+        "active": { "type": "boolean" },
+        "limitedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "reason", "active", "limitedBy", "createdAt"]
+    },
+    "BanAppeal": {
+      "title": "BanAppeal",
+      "description": "Support ticket / appeal submitted by a suspended user for admin review.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 60 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 400 },
+        "status": { "type": "string", "enum": ["open", "approved", "denied"] },
+        "resolutionNote": { "type": "string", "maxLength": 240 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "userName", "reason", "status", "resolutionNote", "createdAtMs", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Global platform announcement banner published by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "severity": { "type": "string", "enum": ["info", "warning", "security"] },
+        "active": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 60 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "body", "severity", "active", "authorUid", "authorName", "createdAtMs", "createdAt"]
+    },
+    "UserBadge": {
+      "title": "UserBadge",
+      "description": "Custom role title and color badge assigned by ops admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "color": { "type": "string", "enum": ["teal", "indigo", "amber", "rose", "emerald", "slate"] },
+        "assignedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "label", "color", "assignedBy", "createdAt"]
+    },
+    "ConfigHistoryEntry": {
+      "title": "ConfigHistoryEntry",
+      "description": "Snapshot of previous platform configuration saved before changes for one-click rollback.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 240 },
+        "snapshot": { "type": "object" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorName", "summary", "snapshot", "createdAtMs", "createdAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global platform governance settings, upload limits, access controls, beta lab, event drops, auto-mod, onboarding, and live status.",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "allowStatusPosting": { "type": "boolean" },
+        "allowGroupCreation": { "type": "boolean" },
+        "allowCalls": { "type": "boolean" },
+        "panicLockdown": { "type": "boolean" },
+        "maxGroupMembers": { "type": "number" },
+        "signupMode": { "type": "string", "enum": ["open", "invite_only"] },
+        "allowlistEmails": { "type": "array" },
+        "blocklistEmails": { "type": "array" },
+        "maxMediaSizeKb": { "type": "number" },
+        "maxVoiceDurationSec": { "type": "number" },
+        "defaultDisappearingHours": { "type": "number" },
+        "reservedHandles": { "type": "array" },
+        "betaUids": { "type": "array" },
+        "betaOnlyPolls": { "type": "boolean" },
+        "betaOnlyCamera": { "type": "boolean" },
+        "betaOnlyLocation": { "type": "boolean" },
+        "eventTheme": { "type": "string", "enum": ["none", "diwali", "new_year", "launch"] },
+        "eventBannerText": { "type": "string", "maxLength": 160 },
+        "featuredStatusId": { "type": "string", "maxLength": 128 },
+        "autoModEnabled": { "type": "boolean" },
+        "autoModReportThreshold": { "type": "number" },
+        "leaderboardEnabled": { "type": "boolean" },
+        "welcomeTitle": { "type": "string", "maxLength": 80 },
+        "welcomeMessage": { "type": "string", "maxLength": 280 },
+        "systemStatus": { "type": "string", "enum": ["operational", "degraded_calls", "upgrade"] },
+        "systemStatusNote": { "type": "string", "maxLength": 180 },
+        "changelogText": { "type": "string", "maxLength": 400 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["maintenanceMode", "allowStatusPosting", "allowGroupCreation", "allowCalls", "panicLockdown", "maxGroupMembers", "signupMode", "allowlistEmails", "blocklistEmails", "maxMediaSizeKb", "maxVoiceDurationSec", "defaultDisappearingHours", "reservedHandles", "betaUids", "betaOnlyPolls", "betaOnlyCamera", "betaOnlyLocation", "eventTheme", "eventBannerText", "featuredStatusId", "autoModEnabled", "autoModReportThreshold", "leaderboardEnabled", "welcomeTitle", "welcomeMessage", "systemStatus", "systemStatusNote", "changelogText", "updatedBy", "updatedAt"]
+    },
+    "AbuseReport": {
+      "title": "AbuseReport",
+      "description": "User-submitted moderation report for a user, status, or group.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reporterName": { "type": "string", "maxLength": 60 },
+        "targetType": { "type": "string", "enum": ["user", "status", "group"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "targetLabel": { "type": "string", "maxLength": 80 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "resolutionNote": { "type": "string", "maxLength": 240 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reporterUid", "reporterName", "targetType", "targetId", "targetLabel", "reason", "status", "resolutionNote", "createdAtMs", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable log entry recording admin governance and moderation actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 60 },
+        "action": { "type": "string", "maxLength": 60 },
+        "targetLabel": { "type": "string", "maxLength": 80 },
+        "details": { "type": "string", "maxLength": 300 },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorName", "action", "targetLabel", "details", "createdAtMs", "createdAt"]
     }
   },
   "firestore": {
@@ -268,6 +457,50 @@
     "/calls/{callId}/answerCandidates/{candidateId}": {
       "schema": { "$ref": "#/entities/IceCandidateDoc" },
       "description": "Callee ICE candidates for a WebRTC call."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Delegated co-admin records managed solely by the Central Head."
+    },
+    "/suspensions/{targetUid}": {
+      "schema": { "$ref": "#/entities/SuspensionRecord" },
+      "description": "Suspended accounts (indefinite or timed) blocked from posting messages, statuses, calls, or groups."
+    },
+    "/shadowLimits/{targetUid}": {
+      "schema": { "$ref": "#/entities/ShadowLimitRecord" },
+      "description": "Shadow-limited accounts blocked from creating new groups or posting new statuses."
+    },
+    "/verifiedUsers/{targetUid}": {
+      "schema": { "$ref": "#/entities/VerifiedUser" },
+      "description": "Official verification badges managed by ops admins."
+    },
+    "/appeals/{appealId}": {
+      "schema": { "$ref": "#/entities/BanAppeal" },
+      "description": "Ban appeals submitted by suspended users for admin review."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Global platform announcement banners managed by admins."
+    },
+    "/userBadges/{targetUid}": {
+      "schema": { "$ref": "#/entities/UserBadge" },
+      "description": "Custom role title badges assigned by ops admins."
+    },
+    "/configHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/ConfigHistoryEntry" },
+      "description": "Snapshots of prior platform configurations for Time Machine rollback."
+    },
+    "/config/platform": {
+      "schema": { "$ref": "#/entities/PlatformConfig" },
+      "description": "Global platform governance settings and feature toggles."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/AbuseReport" },
+      "description": "Moderation reports submitted by users and triaged by admins."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin action audit trail."
     }
   }
 }

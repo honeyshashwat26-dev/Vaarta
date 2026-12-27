@@ -3,13 +3,17 @@ import {
   collection,
   doc,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import {
+  Maximize2,
   Mic,
   MicOff,
+  Minimize2,
   MonitorUp,
   Phone,
   PhoneOff,
@@ -48,6 +52,16 @@ export function CallOverlay({ me, incomingCall, outgoingTarget, onClose }: CallO
   const [callType, setCallType] = useState<'voice' | 'video'>('voice');
   const [remoteName, setRemoteName] = useState('');
   const [remoteColor, setRemoteColor] = useState('#0F766E');
+  const [minimized, setMinimized] = useState(false);
+  const [floatingReactions, setFloatingReactions] = useState<{ id: number; em: string }[]>([]);
+
+  const triggerReaction = (em: string) => {
+    const id = Date.now() + Math.random();
+    setFloatingReactions((prev) => [...prev, { id, em }]);
+    window.setTimeout(() => {
+      setFloatingReactions((prev) => prev.filter((r) => r.id !== id));
+    }, 1800);
+  };
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -202,7 +216,10 @@ export function CallOverlay({ me, incomingCall, outgoingTarget, onClose }: CallO
         });
 
         const unsubCandidates = onSnapshot(
-          collection(db, 'calls', callId, 'answerCandidates'),
+          query(
+            collection(db, 'calls', callId, 'answerCandidates'),
+            where('senderUid', '==', outgoingTarget.peer.uid)
+          ),
           (snap) => {
             snap.docChanges().forEach((change) => {
               if (change.type === 'added') {
@@ -311,7 +328,10 @@ export function CallOverlay({ me, incomingCall, outgoingTarget, onClose }: CallO
       });
 
       const unsubCandidates = onSnapshot(
-        collection(db, 'calls', incomingCall.id, 'offerCandidates'),
+        query(
+          collection(db, 'calls', incomingCall.id, 'offerCandidates'),
+          where('senderUid', '==', incomingCall.callerUid)
+        ),
         (snap) => {
           snap.docChanges().forEach((change) => {
             if (change.type === 'added') {
@@ -400,6 +420,37 @@ export function CallOverlay({ me, incomingCall, outgoingTarget, onClose }: CallO
 
   if (!incomingCall && !outgoingTarget) return null;
 
+  if (minimized && phase === 'active') {
+    return (
+      <div className="fixed bottom-20 lg:bottom-5 right-4 z-50 w-64 rounded-2xl bg-slate-900 text-white border border-white/15 shadow-2xl p-3 flex items-center justify-between gap-2.5 animate-slide-up">
+        <audio ref={remoteAudioRef} autoPlay playsInline />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Avatar name={remoteName || 'Contact'} color={remoteColor} size="sm" />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold truncate">{remoteName || 'Call'}</p>
+            <p className="text-[10px] font-mono text-teal-300 tabular-nums">{formatDuration(elapsed)}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            onClick={() => setMinimized(false)}
+            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center"
+            title="Expand call"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => endOrDecline('ended')}
+            className="w-8 h-8 rounded-full bg-rose-600 hover:bg-rose-700 flex items-center justify-center"
+            title="End call"
+          >
+            <PhoneOff className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex flex-col text-white animate-settle">
       <audio ref={remoteAudioRef} autoPlay playsInline />
@@ -410,15 +461,27 @@ export function CallOverlay({ me, incomingCall, outgoingTarget, onClose }: CallO
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>End-to-end encrypted WebRTC call</span>
         </div>
-        <span className="text-xs font-mono tabular-nums text-slate-300">
-          {phase === 'active'
-            ? formatDuration(elapsed)
-            : phase === 'ringing_in'
-              ? 'Incoming call'
-              : phase === 'calling'
-                ? 'Ringing...'
-                : 'Call ended'}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-mono tabular-nums text-slate-300">
+            {phase === 'active'
+              ? formatDuration(elapsed)
+              : phase === 'ringing_in'
+                ? 'Incoming call'
+                : phase === 'calling'
+                  ? 'Ringing...'
+                  : 'Call ended'}
+          </span>
+          {phase === 'active' && (
+            <button
+              onClick={() => setMinimized(true)}
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
+              title="Minimize to PiP window"
+              aria-label="Minimize call"
+            >
+              <Minimize2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Main call viewport */}
@@ -469,10 +532,35 @@ export function CallOverlay({ me, incomingCall, outgoingTarget, onClose }: CallO
             }`}
           />
         )}
+        {/* Floating emoji reactions */}
+        {floatingReactions.length > 0 && (
+          <div className="pointer-events-none fixed bottom-28 left-1/2 -translate-x-1/2 flex gap-2 z-20">
+            {floatingReactions.map((r) => (
+              <span key={r.id} className="text-4xl animate-bounce">
+                {r.em}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Bottom controls */}
-      <div className="px-6 py-6 pb-safe flex items-center justify-center gap-4 border-t border-white/10 bg-slate-950/60">
+      <div className="px-6 py-5 pb-safe flex flex-col items-center gap-3 border-t border-white/10 bg-slate-950/60">
+        {phase === 'active' && (
+          <div className="flex items-center gap-2">
+            {['👍', '❤️', '😂', '👏', '🔥'].map((em) => (
+              <button
+                key={em}
+                onClick={() => triggerReaction(em)}
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-base transition-transform hover:scale-110"
+                title="Send reaction"
+              >
+                {em}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex items-center justify-center gap-4">
         {phase === 'ringing_in' ? (
           <>
             <button
@@ -545,6 +633,7 @@ export function CallOverlay({ me, incomingCall, outgoingTarget, onClose }: CallO
             </button>
           </>
         )}
+        </div>
       </div>
     </div>
   );

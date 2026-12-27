@@ -53,12 +53,16 @@ import type {
   WallpaperOption,
 } from '../types/chat';
 
-// In-memory decrypted media cache (base64 data URLs / blob URLs)
+// In-memory decrypted media & payload caches (eliminates redundant AES-GCM decrypts on every snapshot)
 const mediaCache = new Map<string, string>();
 const chatKeyCache = new Map<string, CryptoKey>();
+const decryptedPayloadCache = new Map<string, DecryptedPayload>();
+const lastTypingWriteMs = new Map<string, number>();
 
 export function clearSessionCaches(): void {
   chatKeyCache.clear();
+  decryptedPayloadCache.clear();
+  lastTypingWriteMs.clear();
   for (const url of mediaCache.values()) {
     if (url.startsWith('blob:')) URL.revokeObjectURL(url);
   }
@@ -316,7 +320,11 @@ export async function updateChatPref(
 
 export async function getDirectoryUsers(maxCount = 50): Promise<UserProfile[]> {
   try {
-    const q = query(collection(db, 'users'), limit(maxCount));
+    const q = query(
+      collection(db, 'users'),
+      where('isOnline', 'in', [true, false]),
+      limit(maxCount)
+    );
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as UserProfile);
   } catch (error) {
@@ -389,7 +397,8 @@ export async function createGroupChat(
   title: string,
   description: string,
   avatarColor: string,
-  selectedPeers: UserProfile[]
+  selectedPeers: UserProfile[],
+  disappearingHours = 0
 ): Promise<string> {
   const keys = loadStoredIdentityKeys(me.uid);
   if (!keys) throw new Error('Encryption keys not initialized.');
@@ -398,6 +407,7 @@ export async function createGroupChat(
   const memberUids = members.map((m) => m.uid);
   const groupKey = await generateGroupAesKey();
   const nowMs = Date.now();
+  const safeDisappearing = [0, 24, 168, 2160].includes(disappearingHours) ? disappearingHours : 0;
 
   try {
     const batch = writeBatch(db);
@@ -411,7 +421,7 @@ export async function createGroupChat(
       memberUids,
       adminUids: [me.uid],
       adminsOnlyMessaging: false,
-      disappearingHours: 0,
+      disappearingHours: safeDisappearing,
       lastMessagePreview: 'Encrypted group created',
       lastMessageSenderUid: me.uid,
       lastMessageType: 'system',
@@ -545,8 +555,18 @@ export async function decryptMessageDoc(
   if (!aesKey || !msg.ciphertext || !msg.iv) {
     return { ...msg, payload: null, decryptFailed: true };
   }
+  const cacheKey = `${msg.id}:${msg.iv}:${msg.ciphertext.slice(0, 24)}:${msg.ciphertext.length}`;
+  const cached = decryptedPayloadCache.get(cacheKey);
+  if (cached) {
+    return { ...msg, payload: cached };
+  }
   try {
     const payload = await decryptJson<DecryptedPayload>(aesKey, msg.ciphertext, msg.iv);
+    if (decryptedPayloadCache.size > 600) {
+      const firstKey = decryptedPayloadCache.keys().next().value;
+      if (firstKey) decryptedPayloadCache.delete(firstKey);
+    }
+    decryptedPayloadCache.set(cacheKey, payload);
     return { ...msg, payload };
   } catch {
     return { ...msg, payload: null, decryptFailed: true };
@@ -848,12 +868,19 @@ export async function setTyping(
   user: UserProfile,
   isTyping: boolean
 ): Promise<void> {
+  const key = `${chatId}:${user.uid}`;
+  const now = Date.now();
+  if (isTyping && now - (lastTypingWriteMs.get(key) || 0) < 2200) {
+    return;
+  }
+  if (isTyping) lastTypingWriteMs.set(key, now);
+  else lastTypingWriteMs.delete(key);
   try {
     await setDoc(doc(db, 'chats', chatId, 'typing', user.uid), {
       uid: user.uid,
       displayName: user.displayName.slice(0, 60),
       isTyping,
-      updatedAtMs: Date.now(),
+      updatedAtMs: now,
     });
   } catch {
     // Ignore transient typing state errors
