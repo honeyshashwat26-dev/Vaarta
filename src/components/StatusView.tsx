@@ -1,0 +1,551 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Image as ImageIcon,
+  Lock,
+  Plus,
+  Send,
+  Trash2,
+  Type,
+  X,
+} from 'lucide-react';
+import {
+  deleteStatusUpdate,
+  markStatusViewed,
+  postStatusUpdate,
+} from '../lib/chatService';
+import { compressImageToBase64, formatRelativeTime } from '../lib/mediaUtils';
+import {
+  STATUS_GRADIENTS,
+  type StatusFont,
+  type StatusGradient,
+  type StatusUpdate,
+  type UserProfile,
+} from '../types/chat';
+import { Avatar } from './Avatar';
+
+interface StatusViewProps {
+  me: UserProfile;
+  statuses: StatusUpdate[];
+  onReplyToStatus: (authorUid: string, snippet: string) => void;
+}
+
+export function StatusView({ me, statuses, onReplyToStatus }: StatusViewProps) {
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [mode, setMode] = useState<'text' | 'image'>('text');
+  const [text, setText] = useState('');
+  const [gradient, setGradient] = useState<StatusGradient>('teal');
+  const [fontStyle, setFontStyle] = useState<StatusFont>('display');
+  const [privacy, setPrivacy] = useState<'all' | 'only_me'>('all');
+  const [imageDataUrl, setImageDataUrl] = useState('');
+  const [caption, setCaption] = useState('');
+  const [posting, setPosting] = useState(false);
+
+  const [viewerGroup, setViewerGroup] = useState<StatusUpdate[] | null>(null);
+  const [viewerIdx, setViewerIdx] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [replyText, setReplyText] = useState('');
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const now = Date.now();
+  const activeStatuses = statuses.filter((s) => s.expiresAtMs > now);
+  const myStatuses = activeStatuses.filter((s) => s.authorUid === me.uid);
+  const othersGrouped = Array.from(
+    activeStatuses
+      .filter((s) => s.authorUid !== me.uid)
+      .reduce((map, st) => {
+        const list = map.get(st.authorUid) || [];
+        list.push(st);
+        map.set(st.authorUid, list);
+        return map;
+      }, new Map<string, StatusUpdate[]>())
+      .values()
+  );
+
+  const currentStory = viewerGroup ? viewerGroup[viewerIdx] : null;
+
+  // Mark status viewed
+  useEffect(() => {
+    if (!currentStory) return;
+    if (!currentStory.viewedBy.includes(me.uid)) {
+      markStatusViewed(currentStory.id, currentStory.viewedBy, me.uid);
+    }
+  }, [currentStory?.id, me.uid]);
+
+  // Auto-advance timer
+  useEffect(() => {
+    if (!currentStory || paused) return;
+    setProgress(0);
+    const stepMs = 100;
+    const durationMs = 6000;
+    const id = window.setInterval(() => {
+      setProgress((p) => {
+        const next = p + (stepMs / durationMs) * 100;
+        if (next >= 100) {
+          if (viewerGroup && viewerIdx < viewerGroup.length - 1) {
+            setViewerIdx((i) => i + 1);
+          } else {
+            setViewerGroup(null);
+          }
+          return 0;
+        }
+        return next;
+      });
+    }, stepMs);
+    return () => window.clearInterval(id);
+  }, [currentStory?.id, paused, viewerIdx, viewerGroup?.length]);
+
+  const handleImagePick = async (file: File | undefined) => {
+    if (!file) return;
+    const res = await compressImageToBase64(file, 900, 0.72);
+    setImageDataUrl(res.dataUrl);
+    setMode('image');
+  };
+
+  const handlePost = async () => {
+    if (mode === 'text' && !text.trim()) return;
+    if (mode === 'image' && !imageDataUrl) return;
+    setPosting(true);
+    try {
+      await postStatusUpdate({
+        author: me,
+        type: mode,
+        text: text.trim(),
+        bgGradient: gradient,
+        fontStyle,
+        imageDataUrl: mode === 'image' ? imageDataUrl : '',
+        caption: caption.trim(),
+        privacy,
+      });
+      setText('');
+      setImageDataUrl('');
+      setCaption('');
+      setComposerOpen(false);
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const fontClass = (f: StatusFont) =>
+    f === 'display' ? 'font-display font-semibold' : f === 'mono' ? 'font-mono' : 'font-sans';
+
+  return (
+    <div className="h-full flex flex-col bg-white dark:bg-[#111A1D]">
+      <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+            Status
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Disappears after 24 hours
+          </p>
+        </div>
+        <button
+          onClick={() => setComposerOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          New update
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto vaarta-scroll p-4 space-y-6">
+        {/* My status */}
+        <section>
+          <button
+            onClick={() => {
+              if (myStatuses.length > 0) {
+                setViewerGroup(myStatuses);
+                setViewerIdx(0);
+              } else {
+                setComposerOpen(true);
+              }
+            }}
+            className="w-full flex items-center gap-3.5 p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors text-left"
+          >
+            <div className="relative">
+              <Avatar
+                name={me.displayName}
+                color={me.avatarColor}
+                photoUrl={me.photoUrl}
+                size="lg"
+                ring={myStatuses.length > 0 ? 'unseen' : 'none'}
+              />
+              {myStatuses.length === 0 && (
+                <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-teal-700 text-white flex items-center justify-center border-2 border-white dark:border-[#111A1D]">
+                  <Plus className="w-3 h-3" />
+                </span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-medium text-sm text-slate-900 dark:text-slate-100 truncate">
+                My status
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                {myStatuses.length > 0
+                  ? `${myStatuses.length} active · ${formatRelativeTime(myStatuses[0].createdAtMs)}`
+                  : 'Tap to share a text or photo update'}
+              </p>
+            </div>
+          </button>
+        </section>
+
+        {/* Contact updates */}
+        <section>
+          <p className="px-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
+            Recent updates
+          </p>
+          {othersGrouped.length === 0 ? (
+            <div className="px-3 py-8 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                No updates from contacts right now.
+              </p>
+              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                When people on Vaarta post a 24-hour status, it appears here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {othersGrouped.map((group) => {
+                const latest = group[0];
+                const allSeen = group.every((g) => g.viewedBy.includes(me.uid));
+                return (
+                  <button
+                    key={latest.authorUid}
+                    onClick={() => {
+                      setViewerGroup(group);
+                      setViewerIdx(0);
+                    }}
+                    className="w-full flex items-center gap-3.5 p-2.5 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors text-left"
+                  >
+                    <Avatar
+                      name={latest.authorName}
+                      color={latest.authorAvatarColor}
+                      size="md"
+                      ring={allSeen ? 'seen' : 'unseen'}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm text-slate-900 dark:text-slate-100 truncate">
+                        {latest.authorName}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {group.length} update{group.length > 1 ? 's' : ''} · {formatRelativeTime(latest.createdAtMs)}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <p className="px-2.5 flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+          <Lock className="w-3 h-3 shrink-0" />
+          <span>Choose who sees your status updates every time you post.</span>
+        </p>
+      </div>
+
+      {/* Status composer modal */}
+      {composerOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white dark:bg-[#111A1D] border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-2xl animate-slide-up">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="font-display font-semibold text-base text-slate-900 dark:text-slate-100">
+                Create status update
+              </h3>
+              <button
+                onClick={() => setComposerOpen(false)}
+                className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {/* Mode tabs */}
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+                <button
+                  onClick={() => setMode('text')}
+                  className={`flex items-center justify-center gap-1.5 py-2 text-xs font-medium rounded-lg transition-colors ${
+                    mode === 'text'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <Type className="w-3.5 h-3.5" />
+                  Text
+                </button>
+                <button
+                  onClick={() => {
+                    setMode('image');
+                    if (!imageDataUrl) fileRef.current?.click();
+                  }}
+                  className={`flex items-center justify-center gap-1.5 py-2 text-xs font-medium rounded-lg transition-colors ${
+                    mode === 'image'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  Photo
+                </button>
+              </div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleImagePick(e.target.files?.[0])}
+              />
+
+              {mode === 'text' ? (
+                <>
+                  <div
+                    className={`h-56 rounded-2xl p-6 flex items-center justify-center ${STATUS_GRADIENTS[gradient].className}`}
+                  >
+                    <textarea
+                      value={text}
+                      onChange={(e) => setText(e.target.value.slice(0, 320))}
+                      placeholder="Type a status..."
+                      className={`w-full bg-transparent text-center text-white placeholder:text-white/60 text-xl resize-none focus:outline-none ${fontClass(fontStyle)}`}
+                      rows={4}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      {(Object.keys(STATUS_GRADIENTS) as StatusGradient[]).map((g) => (
+                        <button
+                          key={g}
+                          onClick={() => setGradient(g)}
+                          className={`w-6 h-6 rounded-full ${STATUS_GRADIENTS[g].className} ${
+                            gradient === g ? 'ring-2 ring-teal-600 ring-offset-2 dark:ring-offset-[#111A1D]' : ''
+                          }`}
+                          aria-label={STATUS_GRADIENTS[g].label}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      onClick={() =>
+                        setFontStyle((f) =>
+                          f === 'display' ? 'sans' : f === 'sans' ? 'mono' : 'display'
+                        )
+                      }
+                      className="px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                    >
+                      Font: {fontStyle}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-3">
+                  {imageDataUrl ? (
+                    <div className="relative h-56 rounded-2xl overflow-hidden bg-slate-900">
+                      <img
+                        src={imageDataUrl}
+                        alt="Status preview"
+                        className="w-full h-full object-contain"
+                      />
+                      <button
+                        onClick={() => fileRef.current?.click()}
+                        className="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-slate-900/80 text-white text-xs"
+                      >
+                        Change
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => fileRef.current?.click()}
+                      className="w-full h-48 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center gap-2 text-slate-500 hover:border-teal-600 transition-colors"
+                    >
+                      <ImageIcon className="w-7 h-7" />
+                      <span className="text-sm font-medium">Choose a photo</span>
+                    </button>
+                  )}
+                  <input
+                    value={caption}
+                    onChange={(e) => setCaption(e.target.value.slice(0, 180))}
+                    placeholder="Add a caption..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                  />
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <select
+                  value={privacy}
+                  onChange={(e) => setPrivacy(e.target.value as 'all' | 'only_me')}
+                  className="text-xs px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  <option value="all">All Vaarta contacts</option>
+                  <option value="only_me">Only me</option>
+                </select>
+                <button
+                  onClick={handlePost}
+                  disabled={posting || (mode === 'text' ? !text.trim() : !imageDataUrl)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-sm font-medium transition-colors"
+                >
+                  <Send className="w-4 h-4" />
+                  {posting ? 'Posting...' : 'Share status'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen story viewer */}
+      {viewerGroup && currentStory && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950 flex flex-col text-white"
+          onPointerDown={() => setPaused(true)}
+          onPointerUp={() => setPaused(false)}
+        >
+          {/* Progress bars */}
+          <div className="px-4 pt-4 pb-2 flex gap-1.5">
+            {viewerGroup.map((st, idx) => (
+              <div key={st.id} className="flex-1 h-1 rounded-full bg-white/25 overflow-hidden">
+                <div
+                  className="h-full bg-white transition-all duration-100"
+                  style={{
+                    width:
+                      idx < viewerIdx ? '100%' : idx === viewerIdx ? `${progress}%` : '0%',
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="px-4 py-2 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Avatar name={currentStory.authorName} color={currentStory.authorAvatarColor} size="sm" />
+              <div>
+                <p className="text-sm font-medium">{currentStory.authorName}</p>
+                <p className="text-[11px] text-white/65">
+                  {formatRelativeTime(currentStory.createdAtMs)}
+                  {currentStory.privacy === 'only_me' ? ' · Private' : ''}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {currentStory.authorUid === me.uid && (
+                <button
+                  onClick={async (e) => {
+                    e.stopPropagation();
+                    await deleteStatusUpdate(currentStory.id);
+                    setViewerGroup(null);
+                  }}
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-600 flex items-center justify-center"
+                  aria-label="Delete status"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setViewerGroup(null);
+                }}
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
+                aria-label="Close viewer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Story body */}
+          <div className="flex-1 relative flex items-center justify-center p-6">
+            {currentStory.type === 'text' ? (
+              <div
+                className={`w-full max-w-lg min-h-[340px] rounded-3xl p-8 flex items-center justify-center text-center ${
+                  STATUS_GRADIENTS[currentStory.bgGradient || 'teal'].className
+                }`}
+              >
+                <p className={`text-2xl sm:text-3xl leading-snug ${fontClass(currentStory.fontStyle)}`}>
+                  {currentStory.text}
+                </p>
+              </div>
+            ) : (
+              <div className="relative max-w-2xl max-h-full flex flex-col items-center">
+                <img
+                  src={currentStory.imageDataUrl}
+                  alt={currentStory.caption || 'Status photo'}
+                  className="max-h-[70vh] rounded-2xl object-contain"
+                />
+                {currentStory.caption && (
+                  <p className="mt-4 text-sm text-white/90 text-center max-w-md">
+                    {currentStory.caption}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {viewerIdx > 0 && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setViewerIdx((i) => i - 1);
+                }}
+                className="absolute left-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/25 flex items-center justify-center"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+            {viewerIdx < viewerGroup.length - 1 && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setViewerIdx((i) => i + 1);
+                }}
+                className="absolute right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/25 flex items-center justify-center"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+
+          {/* Bottom viewer / reply bar */}
+          <div className="px-4 py-4 pb-safe max-w-lg w-full mx-auto">
+            {currentStory.authorUid === me.uid ? (
+              <div className="flex items-center justify-center gap-2 text-xs text-white/80">
+                <Eye className="w-4 h-4" />
+                <span className="tabular-nums">
+                  {currentStory.viewedBy.length} view{currentStory.viewedBy.length === 1 ? '' : 's'}
+                </span>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!replyText.trim()) return;
+                  onReplyToStatus(currentStory.authorUid, replyText.trim());
+                  setReplyText('');
+                  setViewerGroup(null);
+                }}
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center gap-2"
+              >
+                <input
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder="Reply to status..."
+                  className="flex-1 px-4 py-2.5 rounded-full bg-white/15 placeholder:text-white/60 text-sm text-white"
+                />
+                <button
+                  type="submit"
+                  className="w-10 h-10 rounded-full bg-teal-600 hover:bg-teal-500 flex items-center justify-center"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

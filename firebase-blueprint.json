@@ -1,0 +1,273 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public directory profile without PII. Stores display name, handle, avatar color, and real ECDH P-256 public key for end-to-end encryption.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-z0-9_]+$" },
+        "about": { "type": "string", "maxLength": 160 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "avatarColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "publicKeyJwk": { "type": "object" },
+        "keyFingerprint": { "type": "string", "maxLength": 120 },
+        "isOnline": { "type": "boolean" },
+        "lastSeen": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "handle", "about", "photoUrl", "avatarColor", "publicKeyJwk", "keyFingerprint", "isOnline", "lastSeen", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Private PII and user preferences strictly restricted to the owning user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "enterToSend": { "type": "boolean" },
+        "readReceipts": { "type": "boolean" },
+        "defaultDisappearingHours": { "type": "number" },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "wallpaper": { "type": "string", "enum": ["pattern", "clean", "sage", "dusk"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "enterToSend", "readReceipts", "defaultDisappearingHours", "theme", "wallpaper", "updatedAt"]
+    },
+    "UserChatPref": {
+      "title": "UserChatPref",
+      "description": "Per-user pinned, muted, archived, and read-state preferences for a conversation.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "pinned": { "type": "boolean" },
+        "muted": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "markedUnread": { "type": "boolean" },
+        "lastReadAtMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "chatId", "pinned", "muted", "archived", "markedUnread", "lastReadAtMs", "updatedAt"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "Conversation metadata for self notes, 1:1 direct chats, and group chats. Stores only encrypted or generic preview strings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["self", "direct", "group"] },
+        "title": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 240 },
+        "avatarColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberUids": { "type": "array" },
+        "adminUids": { "type": "array" },
+        "adminsOnlyMessaging": { "type": "boolean" },
+        "disappearingHours": { "type": "number" },
+        "lastMessagePreview": { "type": "string", "maxLength": 160 },
+        "lastMessageSenderUid": { "type": "string", "maxLength": 128 },
+        "lastMessageType": { "type": "string", "enum": ["text", "voice", "image", "file", "location", "contact", "poll", "system"] },
+        "lastMessageAtMs": { "type": "number" },
+        "e2eeVersion": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "title", "description", "avatarColor", "createdBy", "memberUids", "adminUids", "adminsOnlyMessaging", "disappearingHours", "lastMessagePreview", "lastMessageSenderUid", "lastMessageType", "lastMessageAtMs", "e2eeVersion", "createdAt", "updatedAt"]
+    },
+    "ChatMember": {
+      "title": "ChatMember",
+      "description": "Group or direct chat participant record holding RBAC role and E2EE wrapped group key.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["admin", "member"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "avatarColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "wrappedKey": { "type": "string", "maxLength": 600 },
+        "wrappedKeyIv": { "type": "string", "maxLength": 64 },
+        "keyDistributorUid": { "type": "string", "maxLength": 128 },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "chatId", "role", "displayName", "avatarColor", "wrappedKey", "wrappedKeyIv", "keyDistributorUid", "joinedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "End-to-end encrypted message document. All sensitive content lives in AES-256-GCM ciphertext.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "type": { "type": "string", "enum": ["text", "voice", "image", "file", "location", "contact", "poll", "system"] },
+        "ciphertext": { "type": "string", "maxLength": 20000 },
+        "iv": { "type": "string", "maxLength": 64 },
+        "mediaId": { "type": "string", "maxLength": 128 },
+        "mediaSize": { "type": "number" },
+        "mediaMime": { "type": "string", "maxLength": 120 },
+        "durationSec": { "type": "number" },
+        "replyToId": { "type": "string", "maxLength": 128 },
+        "replyToSender": { "type": "string", "maxLength": 60 },
+        "replyToType": { "type": "string", "maxLength": 24 },
+        "forwarded": { "type": "boolean" },
+        "edited": { "type": "boolean" },
+        "deletedForEveryone": { "type": "boolean" },
+        "starredBy": { "type": "array" },
+        "readBy": { "type": "array" },
+        "reactions": { "type": "object" },
+        "pollOptionCount": { "type": "number" },
+        "pollMulti": { "type": "boolean" },
+        "pollVotes": { "type": "object" },
+        "expiresAtMs": { "type": "number" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "chatId", "senderUid", "senderName", "type", "ciphertext", "iv", "mediaId", "mediaSize", "mediaMime", "durationSec", "replyToId", "replyToSender", "replyToType", "forwarded", "edited", "deletedForEveryone", "starredBy", "readBy", "reactions", "pollOptionCount", "pollMulti", "pollVotes", "expiresAtMs", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "EncryptedMedia": {
+      "title": "EncryptedMedia",
+      "description": "Separately stored AES-GCM encrypted media blob (photo, voice note, or small document) kept under Firestore 1MB limit.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "ciphertext": { "type": "string", "maxLength": 650000 },
+        "iv": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "chatId", "senderUid", "mimeType", "ciphertext", "iv", "createdAt"]
+    },
+    "TypingState": {
+      "title": "TypingState",
+      "description": "Ephemeral per-member typing state in a chat.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "isTyping": { "type": "boolean" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["uid", "displayName", "isTyping", "updatedAtMs"]
+    },
+    "StatusUpdate": {
+      "title": "StatusUpdate",
+      "description": "24-hour expiring text or photo status story update.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorAvatarColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "type": { "type": "string", "enum": ["text", "image"] },
+        "text": { "type": "string", "maxLength": 320 },
+        "bgGradient": { "type": "string", "enum": ["teal", "slate", "indigo", "amber", "rose", "emerald"] },
+        "fontStyle": { "type": "string", "enum": ["sans", "display", "mono"] },
+        "imageDataUrl": { "type": "string", "maxLength": 450000 },
+        "caption": { "type": "string", "maxLength": 180 },
+        "privacy": { "type": "string", "enum": ["all", "only_me"] },
+        "viewedBy": { "type": "array" },
+        "expiresAtMs": { "type": "number" },
+        "createdAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorUid", "authorName", "authorAvatarColor", "type", "text", "bgGradient", "fontStyle", "imageDataUrl", "caption", "privacy", "viewedBy", "expiresAtMs", "createdAtMs", "createdAt", "updatedAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "WebRTC peer-to-peer voice or video call signaling session and call log entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "chatId": { "type": "string", "maxLength": 128 },
+        "callerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "callerName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "callerColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "calleeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "calleeName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "calleeColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "participantUids": { "type": "array" },
+        "type": { "type": "string", "enum": ["voice", "video"] },
+        "status": { "type": "string", "enum": ["ringing", "active", "ended", "declined", "missed"] },
+        "offerSdp": { "type": "string", "maxLength": 20000 },
+        "answerSdp": { "type": "string", "maxLength": 20000 },
+        "durationSec": { "type": "number" },
+        "startedAtMs": { "type": "number" },
+        "endedAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "chatId", "callerUid", "callerName", "callerColor", "calleeUid", "calleeName", "calleeColor", "participantUids", "type", "status", "offerSdp", "answerSdp", "durationSec", "startedAtMs", "endedAtMs", "createdAt", "updatedAt"]
+    },
+    "IceCandidateDoc": {
+      "title": "IceCandidateDoc",
+      "description": "Serialized WebRTC ICE candidate exchanged between caller and callee.",
+      "type": "object",
+      "properties": {
+        "candidate": { "type": "string", "maxLength": 2000 },
+        "sdpMid": { "type": "string", "maxLength": 64 },
+        "sdpMLineIndex": { "type": "number" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["candidate", "sdpMid", "sdpMLineIndex", "senderUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public profile directory containing display info and ECDH public key (zero PII)."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII (email) and client preferences accessible only by owner."
+    },
+    "/users/{userId}/chatPrefs/{chatId}": {
+      "schema": { "$ref": "#/entities/UserChatPref" },
+      "description": "Per-user pinned, muted, archived, and unread preferences."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/Chat" },
+      "description": "Self, 1:1 direct, and group conversations."
+    },
+    "/chats/{chatId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/ChatMember" },
+      "description": "Membership roles and per-member wrapped E2EE group keys."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "End-to-end encrypted messages with reactions, replies, stars, read receipts, and polls."
+    },
+    "/chats/{chatId}/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/EncryptedMedia" },
+      "description": "AES-256-GCM encrypted media blobs for voice notes, photos, and small files."
+    },
+    "/chats/{chatId}/typing/{typingUid}": {
+      "schema": { "$ref": "#/entities/TypingState" },
+      "description": "Live ephemeral typing indicators."
+    },
+    "/statuses/{statusId}": {
+      "schema": { "$ref": "#/entities/StatusUpdate" },
+      "description": "24-hour expiring text and photo status updates."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "WebRTC peer-to-peer call signaling and history."
+    },
+    "/calls/{callId}/offerCandidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/IceCandidateDoc" },
+      "description": "Caller ICE candidates for a WebRTC call."
+    },
+    "/calls/{callId}/answerCandidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/IceCandidateDoc" },
+      "description": "Callee ICE candidates for a WebRTC call."
+    }
+  }
+}

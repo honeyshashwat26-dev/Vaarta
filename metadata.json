@@ -1,0 +1,6 @@
+{
+  "name": "Vaarta",
+  "description": "End-to-end encrypted messaging, voice notes, media sharing, status updates, group chats, and calling — created by Shaswat Kumar.",
+  "requestFramePermissions": ["microphone", "camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
