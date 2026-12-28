@@ -1,0 +1,12 @@
+{
+  "appId": "com.vaarta.messenger",
+  "appName": "Vaarta",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#091112",
+    "allowMixedContent": false
+  }
+}

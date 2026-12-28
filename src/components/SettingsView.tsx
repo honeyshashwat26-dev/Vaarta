@@ -12,6 +12,7 @@ import {
   Moon,
   RefreshCw,
   ShieldCheck,
+  Smartphone,
   Sun,
   Upload,
   Zap,
@@ -37,6 +38,7 @@ import {
   type WallpaperOption,
 } from '../types/chat';
 import { Avatar } from './Avatar';
+import { PWAInstallButton } from './PWAInstallControls';
 
 interface SettingsViewProps {
   me: UserProfile;
@@ -861,6 +863,18 @@ export function SettingsView({
               </button>
             </div>
           )}
+        </section>
+
+        {/* Install App */}
+        <section className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+          <h3 className="text-xs font-semibold text-stone-500 dark:text-[#8CA09D] flex items-center gap-1.5">
+            <Smartphone className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+            Install Vaarta App
+          </h3>
+          <p className="text-xs text-stone-500 dark:text-[#8CA09D] leading-relaxed">
+            Add Vaarta to your Android, iPhone, or desktop home screen for a full-screen standalone experience with offline caching.
+          </p>
+          <PWAInstallButton variant="full" label="Install Vaarta app" />
         </section>
 
         {/* Credits */}

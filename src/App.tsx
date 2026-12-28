@@ -181,6 +181,7 @@ import {
   DetentionScreen,
   ForceUpdateGate,
 } from './components/AdminOverlays';
+import { OfflineIndicator } from './components/PWAInstallControls';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -3622,6 +3623,7 @@ export default function App() {
           {toast}
         </div>
       )}
+      <OfflineIndicator />
     </div>
   );
 }

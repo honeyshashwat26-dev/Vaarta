@@ -9,6 +9,7 @@ import {
   CheckCheck,
 } from 'lucide-react';
 import { VaartaLogo } from './VaartaLogo';
+import { PWAInstallButton } from './PWAInstallControls';
 
 interface SignInScreenProps {
   onSignIn: () => Promise<void>;
@@ -87,6 +88,7 @@ export function SignInScreen({ onSignIn, loading, error }: SignInScreenProps) {
               <span>{loading ? 'Connecting securely...' : 'Continue with Google'}</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
+            <PWAInstallButton variant="default" label="Install Android app" />
           </div>
 
           {error && (
