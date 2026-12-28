@@ -116,7 +116,7 @@ export const MessageBubble = memo(function MessageBubble({
   if (msg.type === 'system') {
     return (
       <div className="flex justify-center my-3 px-4">
-        <div className="inline-flex items-center gap-1.5 max-w-md text-center px-3.5 py-1.5 rounded-xl bg-white/85 dark:bg-[#142024]/90 border border-slate-200/80 dark:border-slate-800 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+        <div className="vaarta-glass inline-flex items-center gap-1.5 max-w-md text-center px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-[#111E21]/85 border border-stone-200/75 dark:border-white/[0.08] text-[11px] leading-relaxed text-stone-600 dark:text-[#A3B5B2] shadow-2xs">
           <Lock className="w-3 h-3 text-teal-700 dark:text-teal-400 shrink-0" />
           <span>{msg.payload?.systemText || 'End-to-end encrypted update'}</span>
         </div>
@@ -163,12 +163,12 @@ export const MessageBubble = memo(function MessageBubble({
     >
       <div className={`relative max-w-[84%] sm:max-w-[68%] flex items-end gap-1.5 ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
         <div
-          className={`relative rounded-2xl ${density === 'compact' ? 'px-3 py-1.5' : 'px-3.5 py-2'} shadow-xs transition-colors ${
+          className={`relative rounded-[20px] ${density === 'compact' ? 'px-3 py-1.5' : 'px-4 py-2.5'} transition-colors ${
             msg.payload?.sticker && !msg.deletedForEveryone
               ? 'bg-transparent shadow-none p-1'
               : isOwn
-                ? 'bg-teal-700 text-white rounded-br-sm'
-                : 'bg-white dark:bg-[#172327] text-slate-900 dark:text-slate-100 border border-slate-200/70 dark:border-slate-800 rounded-bl-sm'
+                ? 'vaarta-bubble-out text-white rounded-br-[6px]'
+                : 'bg-white dark:bg-[#132125] text-stone-900 dark:text-[#EDF2F0] border border-stone-200/75 dark:border-white/[0.07] shadow-[0_1px_3px_rgba(15,23,42,0.04)] rounded-bl-[6px]'
           } ${msg.deletedForEveryone ? 'opacity-70 italic' : ''}`}
         >
           {/* Sender name in groups */}
@@ -535,7 +535,7 @@ export const MessageBubble = memo(function MessageBubble({
           <div className="relative opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0 mb-1">
             <button
               onClick={() => setMenuOpen((o) => !o)}
-              className="w-7 h-7 rounded-full bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 flex items-center justify-center shadow-xs hover:text-slate-800 dark:hover:text-white"
+              className="vaarta-glass w-7 h-7 rounded-full bg-white/90 dark:bg-[#152428]/90 border border-stone-200/80 dark:border-white/10 text-stone-500 dark:text-[#96ABA8] flex items-center justify-center shadow-sm hover:text-stone-900 dark:hover:text-white cursor-pointer"
               aria-label="Message actions"
             >
               <MoreHorizontal className="w-3.5 h-3.5" />

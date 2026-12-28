@@ -452,7 +452,13 @@ export function CallOverlay({ me, incomingCall, outgoingTarget, onClose }: CallO
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex flex-col text-white animate-settle">
+    <div
+      className="fixed inset-0 z-50 backdrop-blur-xl flex flex-col text-white animate-settle"
+      style={{
+        background:
+          'radial-gradient(48rem 32rem at 50% 35%, rgba(15, 118, 110, 0.28), transparent 68%), rgba(6, 13, 15, 0.94)',
+      }}
+    >
       <audio ref={remoteAudioRef} autoPlay playsInline />
 
       {/* Top encryption bar */}

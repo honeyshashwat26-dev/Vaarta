@@ -2,7 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
@@ -15,14 +15,15 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body {
-    @apply bg-[#F4F6F6] text-slate-900 dark:bg-[#0B1214] dark:text-slate-100;
+    @apply bg-[#F6F5F1] text-stone-900 dark:bg-[#091112] dark:text-[#ECF1EF] selection:bg-teal-600/20 selection:text-teal-900 dark:selection:bg-teal-400/25 dark:selection:text-teal-100;
   }
 
   button, a, input, textarea, select {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/60 focus-visible:ring-offset-1 dark:focus-visible:ring-teal-400/60 dark:focus-visible:ring-offset-[#0F171A];
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/50 focus-visible:ring-offset-1 dark:focus-visible:ring-teal-400/50 dark:focus-visible:ring-offset-[#0E181A];
   }
 }
 
@@ -32,6 +33,7 @@
 
 .font-display {
   font-family: var(--font-display);
+  letter-spacing: -0.02em;
 }
 
 .pb-safe {
@@ -40,6 +42,58 @@
 
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Tactile mineral glass surfaces & calm ambient light */
+.vaarta-glass {
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.vaarta-hero-mesh {
+  background-image:
+    radial-gradient(60rem 36rem at 12% -8%, rgba(13, 107, 98, 0.11), transparent 62%),
+    radial-gradient(48rem 30rem at 92% 18%, rgba(200, 138, 46, 0.08), transparent 60%),
+    radial-gradient(42rem 28rem at 55% 108%, rgba(13, 107, 98, 0.07), transparent 60%);
+}
+
+.dark .vaarta-hero-mesh {
+  background-image:
+    radial-gradient(60rem 36rem at 12% -8%, rgba(20, 184, 166, 0.13), transparent 62%),
+    radial-gradient(44rem 28rem at 88% 12%, rgba(217, 155, 62, 0.07), transparent 60%),
+    radial-gradient(42rem 28rem at 52% 108%, rgba(15, 118, 110, 0.12), transparent 60%);
+}
+
+.vaarta-ambient-canvas {
+  background-image:
+    radial-gradient(38rem 26rem at 50% 42%, rgba(13, 107, 98, 0.08), transparent 68%),
+    radial-gradient(24rem 18rem at 76% 74%, rgba(200, 138, 46, 0.05), transparent 70%);
+}
+
+.dark .vaarta-ambient-canvas {
+  background-image:
+    radial-gradient(40rem 28rem at 50% 40%, rgba(20, 184, 166, 0.1), transparent 68%),
+    radial-gradient(24rem 18rem at 76% 74%, rgba(217, 155, 62, 0.05), transparent 70%);
+}
+
+.vaarta-brand-btn {
+  background-image: linear-gradient(135deg, #0F766E 0%, #0A5A54 100%);
+  box-shadow: 0 1px 2px rgba(6, 40, 37, 0.18), 0 6px 18px -6px rgba(13, 107, 98, 0.42);
+}
+
+.vaarta-brand-btn:hover {
+  background-image: linear-gradient(135deg, #118279 0%, #0C655E 100%);
+  box-shadow: 0 2px 4px rgba(6, 40, 37, 0.2), 0 10px 24px -6px rgba(13, 107, 98, 0.5);
+}
+
+.vaarta-bubble-out {
+  background-image: linear-gradient(145deg, #0F766E 0%, #0B5D56 100%);
+  box-shadow: 0 1px 2px rgba(6, 40, 37, 0.12), 0 4px 14px -4px rgba(13, 107, 98, 0.32);
+}
+
+.dark .vaarta-bubble-out {
+  background-image: linear-gradient(145deg, #117C73 0%, #0C5A54 100%);
+  box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.38);
 }
 
 /* Refined thin scrollbars + GPU scroll hints */

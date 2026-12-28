@@ -28,42 +28,42 @@ export function CallsView({ me, calls, usersByUid, onStartCall }: CallsViewProps
       : sorted;
 
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-[#111A1D]">
-      <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
-        <div className="flex items-center justify-between">
+    <div className="h-full flex flex-col bg-white dark:bg-[#0F191B]">
+      <div className="px-5 py-4 border-b border-stone-200/75 dark:border-white/[0.07] space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="font-display text-[20px] font-bold tracking-tight text-stone-900 dark:text-[#F0F5F4]">
               Calls
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-stone-500 dark:text-[#8CA09D]">
               End-to-end encrypted WebRTC
             </p>
           </div>
           <button
             onClick={() => onStartCall(me, 'video', true)}
-            className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap"
+            className="px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-white/[0.07] hover:bg-stone-200/80 dark:hover:bg-white/[0.11] text-xs font-medium text-stone-700 dark:text-[#DDE7E5] transition-colors whitespace-nowrap cursor-pointer"
           >
             Test mic &amp; cam
           </button>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-stone-100/90 dark:bg-white/[0.05]">
           <button
             onClick={() => setFilter('all')}
-            className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+            className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer ${
               filter === 'all'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-[#162629] text-stone-900 dark:text-white shadow-xs'
+                : 'text-stone-600 dark:text-[#8CA09D]'
             }`}
           >
             All
           </button>
           <button
             onClick={() => setFilter('missed')}
-            className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+            className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer ${
               filter === 'missed'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-[#162629] text-stone-900 dark:text-white shadow-xs'
+                : 'text-stone-600 dark:text-[#8CA09D]'
             }`}
           >
             Missed
@@ -73,14 +73,14 @@ export function CallsView({ me, calls, usersByUid, onStartCall }: CallsViewProps
 
       <div className="flex-1 overflow-y-auto vaarta-scroll p-3">
         {filtered.length === 0 ? (
-          <div className="py-12 px-4 text-center">
-            <div className="w-12 h-12 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400 flex items-center justify-center mx-auto mb-3">
-              <Phone className="w-5 h-5" />
+          <div className="py-14 px-4 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-teal-500/15 to-amber-500/10 text-teal-700 dark:text-teal-300 ring-1 ring-teal-600/15 dark:ring-teal-400/20 flex items-center justify-center mx-auto mb-4">
+              <Phone className="w-6 h-6" />
             </div>
-            <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+            <p className="font-display text-base font-semibold text-stone-800 dark:text-[#E6EDEB]">
               {filter === 'missed' ? 'No missed calls' : 'No call history yet'}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+            <p className="text-xs text-stone-500 dark:text-[#8CA09D] mt-1.5 max-w-xs mx-auto leading-relaxed">
               Open any direct chat to start a private voice or video call, or run a quick mic and camera check above.
             </p>
           </div>

@@ -243,14 +243,14 @@ export function SettingsView({
   };
 
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-[#111A1D]">
-      <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+    <div className="h-full flex flex-col bg-white dark:bg-[#0F191B]">
+      <div className="px-5 py-4 border-b border-stone-200/75 dark:border-white/[0.07] flex items-center justify-between">
+        <h2 className="font-display text-[20px] font-bold tracking-tight text-stone-900 dark:text-[#F0F5F4]">
           Settings
         </h2>
         <button
           onClick={onSignOut}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           Sign out
@@ -260,16 +260,16 @@ export function SettingsView({
       <div className="flex-1 overflow-y-auto vaarta-scroll p-5 space-y-6">
         {/* Profile */}
         <section className="space-y-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 p-3.5 rounded-2xl bg-gradient-to-br from-stone-50 to-teal-50/40 dark:from-white/[0.04] dark:to-teal-500/[0.05] border border-stone-200/70 dark:border-white/[0.07]">
             <Avatar name={name || me.displayName} color={color} photoUrl={me.photoUrl} size="lg" />
             <div className="min-w-0">
-              <p className="font-display font-semibold text-base text-slate-900 dark:text-slate-100 truncate">
+              <p className="font-display font-bold text-base text-stone-900 dark:text-[#F0F5F4] truncate">
                 {me.displayName}
               </p>
-              <p className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs font-mono text-teal-700 dark:text-teal-300 truncate">
                 @{me.handle}
               </p>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate mt-0.5">
+              <p className="text-[11px] text-stone-500 dark:text-[#869A97] truncate mt-0.5">
                 {privateInfo.email}
               </p>
             </div>
@@ -387,7 +387,7 @@ export function SettingsView({
                 handleStatus === 'taken' ||
                 handleStatus === 'invalid'
               }
-              className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-45 text-white text-xs font-medium vaarta-press"
+              className="vaarta-brand-btn px-5 py-2.5 rounded-xl disabled:opacity-45 text-white text-xs font-medium vaarta-press cursor-pointer"
             >
               {saving ? 'Saving...' : 'Save profile'}
             </button>

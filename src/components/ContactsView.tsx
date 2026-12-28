@@ -81,14 +81,14 @@ export function ContactsView({
   }, [others, search, filter]);
 
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-[#111A1D]">
-      <div className="px-4 pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 space-y-3">
+    <div className="h-full flex flex-col bg-white dark:bg-[#0F191B]">
+      <div className="px-4 pt-4 pb-3 border-b border-stone-200/75 dark:border-white/[0.07] space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="font-display text-[20px] font-bold tracking-tight text-stone-900 dark:text-[#F0F5F4]">
               Contacts
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            <p className="text-xs text-stone-500 dark:text-[#8CA09D] tabular-nums">
               {others.length} {others.length === 1 ? 'person' : 'people'} on Vaarta
               <span aria-hidden="true"> · </span>
               {onlineCount} online
@@ -97,15 +97,15 @@ export function ContactsView({
           <div className="flex items-center gap-1">
             <button
               onClick={onOpenNewGroup}
-              className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-stone-500 dark:text-[#96ABA8] hover:bg-stone-100 dark:hover:bg-white/[0.07] vaarta-press cursor-pointer"
               title="New group"
               aria-label="New group"
             >
-              <Users className="w-5 h-5" />
+              <Users className="w-4 h-4" />
             </button>
             <button
               onClick={onCopyInvite}
-              className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center bg-teal-700 hover:bg-teal-800 text-white transition-colors"
+              className="vaarta-brand-btn min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center text-white transition-all vaarta-press cursor-pointer"
               title="Copy invite link"
               aria-label="Copy invite link"
             >
@@ -115,32 +115,32 @@ export function ContactsView({
         </div>
 
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-stone-400 dark:text-[#6E8582] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search people by name or @handle..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+            className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-stone-100/90 dark:bg-white/[0.05] border border-transparent focus:border-teal-600/35 dark:focus:border-teal-400/35 focus:bg-white dark:focus:bg-[#132023] text-sm text-stone-900 dark:text-[#ECF1EF] placeholder:text-stone-400 dark:placeholder:text-[#6E8582] transition-all"
           />
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-stone-100/90 dark:bg-white/[0.05]">
           <button
             onClick={() => setFilter('all')}
-            className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+            className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer ${
               filter === 'all'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-[#162629] text-stone-900 dark:text-white shadow-xs'
+                : 'text-stone-600 dark:text-[#8CA09D]'
             }`}
           >
             All ({others.length})
           </button>
           <button
             onClick={() => setFilter('online')}
-            className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+            className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer ${
               filter === 'online'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-[#162629] text-stone-900 dark:text-white shadow-xs'
+                : 'text-stone-600 dark:text-[#8CA09D]'
             }`}
           >
             Online ({onlineCount})

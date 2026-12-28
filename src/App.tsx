@@ -143,6 +143,7 @@ import {
 } from './types/chat';
 import { Avatar } from './components/Avatar';
 import { BadgeTag } from './components/BadgeTag';
+import { VaartaLogo } from './components/VaartaLogo';
 import { SignInScreen } from './components/SignInScreen';
 import { MessageBubble } from './components/MessageBubble';
 import { VoiceRecorder } from './components/VoiceRecorder';
@@ -1388,10 +1389,10 @@ export default function App() {
   const activeWallpaper =
     (activeChatId && clientPrefs.chatWallpapers?.[activeChatId]) || privateInfo?.wallpaper || 'pattern';
   const wallpaperClass = (() => {
-    if (activeWallpaper === 'clean') return 'bg-[#F1F5F4] dark:bg-[#0D1619]';
-    if (activeWallpaper === 'sage') return 'bg-[#E9F1EF] dark:bg-[#0C1919]';
-    if (activeWallpaper === 'dusk') return 'bg-[#ECEEF3] dark:bg-[#0E131D]';
-    return 'bg-[#F4F6F6] dark:bg-[#0B1214]';
+    if (activeWallpaper === 'clean') return 'bg-[#F3F2ED] dark:bg-[#0B1416]';
+    if (activeWallpaper === 'sage') return 'bg-[#E9F0EC] dark:bg-[#0A1716]';
+    if (activeWallpaper === 'dusk') return 'bg-[#EDEFF2] dark:bg-[#0D131B]';
+    return 'bg-[#F6F5F1] dark:bg-[#091112]';
   })();
 
   const unreadTotal = chats.filter((c) => !chatPrefs.get(c.id)?.archived && isUnreadChat(c)).length;
@@ -1485,9 +1486,12 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="h-screen flex flex-col items-center justify-center bg-[#F4F6F6] dark:bg-[#0B1214] gap-3">
-        <Loader2 className="w-6 h-6 text-teal-700 dark:text-teal-400 animate-spin" />
-        <p className="text-xs text-slate-500 dark:text-slate-400">Initializing encryption...</p>
+      <div className="h-screen flex flex-col items-center justify-center bg-[#F6F5F1] dark:bg-[#091112] vaarta-hero-mesh gap-4">
+        <VaartaLogo size="lg" className="vaarta-float" />
+        <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-[#8CA09D]">
+          <Loader2 className="w-4 h-4 text-teal-700 dark:text-teal-400 animate-spin" />
+          <span>Initializing encrypted workspace...</span>
+        </div>
       </div>
     );
   }
@@ -1535,22 +1539,23 @@ export default function App() {
 
   return (
     <div
-      className={`h-[100dvh] w-full flex overflow-hidden bg-[#F4F6F6] dark:bg-[#0B1214] text-slate-900 dark:text-slate-100 ${
+      className={`h-[100dvh] w-full flex overflow-hidden bg-[#F6F5F1] dark:bg-[#091112] text-stone-900 dark:text-[#ECF1EF] ${
         clientPrefs.highContrast ? 'contrast-125' : ''
       } ${clientPrefs.reducedMotion ? 'motion-reduce' : ''}`}
     >
       {/* ─── Desktop Icon Rail ─────────────────────────────────────────── */}
       <nav
         aria-label="Primary navigation"
-        className="hidden lg:flex flex-col items-center justify-between w-16 shrink-0 bg-white dark:bg-[#0F171A] border-r border-slate-200 dark:border-slate-800 py-4"
+        className="hidden lg:flex flex-col items-center justify-between w-[68px] shrink-0 bg-[#FCFBF8] dark:bg-[#0C1517] border-r border-stone-200/80 dark:border-white/[0.07] py-4"
       >
         <div className="flex flex-col items-center gap-2">
           <button
             onClick={() => setNavTab('chats')}
-            className="w-10 h-10 rounded-xl bg-teal-700 text-white font-display font-bold text-base flex items-center justify-center mb-3"
+            className="mb-3 vaarta-press cursor-pointer"
             title="Vaarta"
+            aria-label="Vaarta home"
           >
-            V
+            <VaartaLogo size="md" />
           </button>
 
           {(
@@ -1566,15 +1571,15 @@ export default function App() {
               onClick={() => setNavTab(id)}
               title={label}
               aria-label={label}
-              className={`relative w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
+              className={`relative w-11 h-11 rounded-2xl flex items-center justify-center transition-all vaarta-press cursor-pointer ${
                 navTab === id
-                  ? 'bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-400'
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                  ? 'bg-teal-700/12 dark:bg-teal-400/15 text-teal-800 dark:text-teal-300 shadow-[inset_0_0_0_1px_rgba(13,107,98,0.18)] dark:shadow-[inset_0_0_0_1px_rgba(45,212,191,0.2)]'
+                  : 'text-stone-500 dark:text-[#869A97] hover:bg-stone-200/60 dark:hover:bg-white/[0.06] hover:text-stone-800 dark:hover:text-white'
               }`}
             >
               <Icon className="w-5 h-5" />
               {badge > 0 && (
-                <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-teal-700 text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
+                <span className="absolute top-1 right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-teal-700 text-white text-[10px] font-semibold flex items-center justify-center tabular-nums shadow-sm">
                   {badge}
                 </span>
               )}
@@ -1646,7 +1651,7 @@ export default function App() {
       <aside
         className={`${
           showMobileDetail ? 'hidden lg:flex' : 'flex'
-        } flex-col w-full lg:w-[340px] xl:w-[370px] shrink-0 h-full bg-white dark:bg-[#111A1D] border-r border-slate-200 dark:border-slate-800 ${
+        } flex-col w-full lg:w-[348px] xl:w-[376px] shrink-0 h-full bg-white dark:bg-[#0F191B] border-r border-stone-200/80 dark:border-white/[0.07] ${
           !showMobileDetail ? 'pb-16 lg:pb-0' : ''
         }`}
       >
@@ -1757,15 +1762,18 @@ export default function App() {
         ) : (
           <div className="h-full flex flex-col">
             {/* Chats header */}
-            <div className="px-4 pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="px-4 pt-4 pb-3 border-b border-stone-200/75 dark:border-white/[0.07] space-y-3 bg-white/95 dark:bg-[#0F191B]/95">
               <div className="flex items-center justify-between gap-2">
-                <h1 className="font-display text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                  Vaarta
-                </h1>
+                <div className="flex items-center gap-2 min-w-0">
+                  <VaartaLogo size="sm" className="lg:hidden" />
+                  <h1 className="font-display text-[22px] font-bold tracking-tight text-stone-900 dark:text-[#F0F5F4]">
+                    Vaarta
+                  </h1>
+                </div>
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => setGlobalSearchOpen(true)}
-                    className="min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-stone-500 dark:text-[#96ABA8] hover:bg-stone-100 dark:hover:bg-white/[0.07] vaarta-press cursor-pointer"
                     title="Quick switcher (Ctrl+K)"
                     aria-label="Quick switcher"
                   >
@@ -1779,7 +1787,7 @@ export default function App() {
                       }
                       setQrCardOpen(true);
                     }}
-                    className={`min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                    className={`min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-stone-500 dark:text-[#96ABA8] hover:bg-stone-100 dark:hover:bg-white/[0.07] vaarta-press cursor-pointer ${
                       !canUseQrInvites ? 'opacity-40' : ''
                     }`}
                     title="My QR invite card"
@@ -1789,7 +1797,7 @@ export default function App() {
                   </button>
                   <button
                     onClick={attemptOpenNewGroup}
-                    className="min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-stone-500 dark:text-[#96ABA8] hover:bg-stone-100 dark:hover:bg-white/[0.07] vaarta-press cursor-pointer"
                     title="New group"
                     aria-label="New group"
                   >
@@ -1797,7 +1805,7 @@ export default function App() {
                   </button>
                   <button
                     onClick={() => setNewChatOpen(true)}
-                    className="min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center bg-teal-700 hover:bg-teal-800 text-white transition-colors"
+                    className="vaarta-brand-btn min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center text-white transition-all vaarta-press cursor-pointer"
                     title="New chat"
                     aria-label="New chat"
                   >
@@ -1807,12 +1815,12 @@ export default function App() {
               </div>
 
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-stone-400 dark:text-[#6E8582] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   value={chatSearch}
                   onChange={(e) => setChatSearch(e.target.value)}
                   placeholder="Search chats or people..."
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-stone-100/90 dark:bg-white/[0.05] border border-transparent focus:border-teal-600/35 dark:focus:border-teal-400/35 focus:bg-white dark:focus:bg-[#132023] text-sm text-stone-900 dark:text-[#ECF1EF] placeholder:text-stone-400 dark:placeholder:text-[#6E8582] transition-all"
                 />
               </div>
 
@@ -1834,10 +1842,10 @@ export default function App() {
                       setSelectedFolderId(null);
                       setChatFilter(tab.id);
                     }}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       !showVaultFilter && !selectedFolderId && chatFilter === tab.id
-                        ? 'bg-teal-700 text-white'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'bg-stone-900 text-white dark:bg-teal-400/20 dark:text-teal-200 shadow-xs'
+                        : 'text-stone-600 dark:text-[#8CA09D] hover:bg-stone-100 dark:hover:bg-white/[0.06]'
                     }`}
                   >
                     {tab.label}
@@ -1963,8 +1971,8 @@ export default function App() {
                       key={chat.id}
                       className={`group relative w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl vaarta-row ${
                         active
-                          ? 'bg-teal-50 dark:bg-teal-950/55 shadow-xs'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                          ? 'bg-gradient-to-r from-teal-500/12 via-teal-500/8 to-transparent dark:from-teal-400/14 dark:via-teal-400/8 dark:to-transparent shadow-[inset_0_0_0_1px_rgba(13,107,98,0.16)] dark:shadow-[inset_0_0_0_1px_rgba(45,212,191,0.16)]'
+                          : 'hover:bg-stone-100/80 dark:hover:bg-white/[0.04]'
                       }`}
                     >
                       <button
@@ -2319,34 +2327,49 @@ export default function App() {
         )}
 
         {!activeChat ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center vaarta-chat-enter">
-            <div className="w-16 h-16 rounded-2xl bg-teal-700 text-white font-display font-bold text-2xl flex items-center justify-center shadow-lg shadow-teal-700/20 vaarta-float">
-              V
-            </div>
-            <h2 className="mt-5 font-display text-2xl font-bold text-slate-900 dark:text-slate-100">
+          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center vaarta-ambient-canvas vaarta-chat-enter relative overflow-hidden">
+            <VaartaLogo size="xl" className="vaarta-float" />
+            <h2
+              className="mt-6 font-display text-3xl font-bold tracking-tight text-stone-900 dark:text-[#F2F6F5]"
+              style={{ textWrap: 'balance' }}
+            >
               {platformConfig.welcomeTitle || 'Vaarta Web & Mobile'}
             </h2>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 max-w-md leading-relaxed">
+            <p className="mt-2.5 text-sm text-stone-600 dark:text-[#96ABA8] max-w-md leading-relaxed">
               {platformConfig.welcomeMessage ||
                 'Select a conversation to start sending end-to-end encrypted messages, voice notes, photos, files, polls, and peer-to-peer voice or video calls.'}
             </p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={() => setNewChatOpen(true)}
-                className="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium shadow-sm vaarta-glow-hover vaarta-press"
+                className="vaarta-brand-btn px-6 py-2.5 rounded-xl text-white text-sm font-medium vaarta-glow-hover vaarta-press cursor-pointer"
               >
                 Start a chat
               </button>
               <button
                 onClick={copyInviteLink}
-                className="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 vaarta-glow-hover vaarta-press"
+                className="px-6 py-2.5 rounded-xl border border-stone-300/90 dark:border-white/15 bg-white/70 dark:bg-white/[0.04] text-sm font-medium text-stone-700 dark:text-[#DDE7E5] hover:bg-white dark:hover:bg-white/[0.08] vaarta-glow-hover vaarta-press cursor-pointer"
               >
                 Share invite link
               </button>
             </div>
+            <div className="mt-12 pt-6 border-t border-stone-300/60 dark:border-white/10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-stone-500 dark:text-[#7E9491]">
+              <span className="inline-flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                Zero-knowledge E2EE
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                P2P Voice &amp; Video
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CircleDashed className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                24-hour Statuses
+              </span>
+            </div>
             <button
               onClick={() => setChangelogOpen(true)}
-              className="mt-10 text-xs text-slate-400 dark:text-slate-500 hover:text-teal-700 dark:hover:text-teal-400 flex items-center gap-1.5 transition-colors"
+              className="mt-6 text-xs text-stone-400 dark:text-[#6E8582] hover:text-teal-700 dark:hover:text-teal-300 flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
               <span>ECDH P-256 + AES-256-GCM · Created by Shaswat Kumar</span>
@@ -2354,19 +2377,28 @@ export default function App() {
           </div>
         ) : (
           <div key={activeChat.id} className="flex-1 min-h-0 flex flex-col relative vaarta-chat-enter">
-            {/* Wallpaper layer for pattern mode */}
+            {/* Dual-theme architectural wallpaper layer for pattern mode */}
             {activeWallpaper === 'pattern' && (
-              <img
-                src="/src/assets/images/vaarta_chat_texture_1798399205631.jpg"
-                alt=""
-                aria-hidden="true"
-                referrerPolicy="no-referrer"
-                className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-55 dark:opacity-[0.04]"
-              />
+              <>
+                <img
+                  src="/src/assets/images/vaarta_chat_texture_1798399205631.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  className="pointer-events-none dark:hidden absolute inset-0 w-full h-full object-cover opacity-65"
+                />
+                <img
+                  src="/src/assets/images/vaarta_chat_texture_dark_1798449610074.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  className="pointer-events-none hidden dark:block absolute inset-0 w-full h-full object-cover opacity-90"
+                />
+              </>
             )}
 
-            {/* Chat top header */}
-            <header className="relative z-20 px-3 sm:px-5 py-2.5 bg-white dark:bg-[#111A1D] border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 min-h-[60px]">
+            {/* Frosted glass chat top header */}
+            <header className="relative z-20 px-3 sm:px-5 py-2.5 vaarta-glass bg-white/82 dark:bg-[#0D1719]/82 border-b border-stone-200/75 dark:border-white/[0.07] flex items-center justify-between gap-2 min-h-[64px]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   onClick={() => setActiveChatId(null)}
@@ -2598,8 +2630,8 @@ export default function App() {
                   return (
                     <div key={msg.id}>
                       {showDate && (
-                        <div className="flex justify-center my-3">
-                          <span className="px-3 py-1 rounded-full bg-white/85 dark:bg-[#162328]/90 border border-slate-200/70 dark:border-slate-800 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        <div className="flex justify-center my-4">
+                          <span className="vaarta-glass px-3.5 py-1 rounded-full bg-white/80 dark:bg-[#121F22]/85 border border-stone-200/70 dark:border-white/[0.08] text-[11px] font-medium text-stone-500 dark:text-[#90A6A3] shadow-2xs">
                             {formatDateDivider(msg.createdAtMs)}
                           </span>
                         </div>
@@ -2723,8 +2755,9 @@ export default function App() {
               </button>
             )}
 
-            {/* Composer */}
-            <div className="relative z-20 px-3 sm:px-4 py-2.5 pb-safe bg-white dark:bg-[#111A1D] border-t border-slate-200 dark:border-slate-800">
+            {/* Floating glass composer dock */}
+            <div className="relative z-20 px-2.5 sm:px-4 pt-1.5 pb-2.5 sm:pb-3.5 pb-safe bg-transparent">
+              <div className="vaarta-glass bg-white/92 dark:bg-[#111D20]/92 border border-stone-200/80 dark:border-white/[0.09] rounded-2xl shadow-[0_8px_30px_-8px_rgba(9,17,18,0.12)] dark:shadow-[0_12px_36px_-10px_rgba(0,0,0,0.55)] px-2.5 py-2">
               {/* Reply or Edit banner */}
               {(replyTo || editingMsg) && (
                 <div className="mb-2 px-3 py-2 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200/70 dark:border-teal-800/70 flex items-center justify-between gap-2 text-xs animate-settle">
@@ -3093,6 +3126,7 @@ export default function App() {
                   </div>
                 </div>
               )}
+              </div>
             </div>
           </div>
         )}
@@ -3132,7 +3166,7 @@ export default function App() {
       {!showMobileDetail && (
         <nav
           aria-label="Mobile navigation"
-          className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 pb-safe bg-white dark:bg-[#0F171A] border-t border-slate-200 dark:border-slate-800 grid ${
+          className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 h-16 pb-safe vaarta-glass bg-white/88 dark:bg-[#0D1719]/90 border-t border-stone-200/80 dark:border-white/[0.08] grid ${
             isAdmin ? 'grid-cols-6' : 'grid-cols-5'
           } items-center`}
         >
@@ -3149,16 +3183,22 @@ export default function App() {
             <button
               key={id}
               onClick={() => setNavTab(id)}
-              className={`relative flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-medium ${
+              className={`relative flex flex-col items-center justify-center h-full gap-0.5 text-[10px] font-medium transition-colors ${
                 navTab === id
-                  ? 'text-teal-700 dark:text-teal-400'
-                  : 'text-slate-500 dark:text-slate-400'
+                  ? 'text-teal-800 dark:text-teal-300'
+                  : 'text-stone-500 dark:text-[#869A97]'
               }`}
             >
-              <Icon className="w-5 h-5" />
+              <span
+                className={`px-3 py-1 rounded-full transition-colors ${
+                  navTab === id ? 'bg-teal-700/12 dark:bg-teal-400/15' : ''
+                }`}
+              >
+                <Icon className="w-[19px] h-[19px]" />
+              </span>
               <span>{label}</span>
               {badge > 0 && (
-                <span className="absolute top-1.5 right-[24%] min-w-[16px] h-4 px-1 rounded-full bg-teal-700 text-white text-[9px] flex items-center justify-center tabular-nums">
+                <span className="absolute top-1 right-[24%] min-w-[16px] h-4 px-1 rounded-full bg-teal-700 text-white text-[9px] font-semibold flex items-center justify-center tabular-nums">
                   {badge}
                 </span>
               )}
@@ -3578,7 +3618,7 @@ export default function App() {
 
       {/* Toast feedback */}
       {toast && (
-        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium shadow-lg animate-slide-up">
+        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 vaarta-glass px-4 py-2 rounded-full bg-stone-900/92 dark:bg-white/95 text-white dark:text-stone-900 text-xs font-medium shadow-xl animate-slide-up">
           {toast}
         </div>
       )}

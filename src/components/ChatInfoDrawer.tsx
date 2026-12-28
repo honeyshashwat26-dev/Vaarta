@@ -132,14 +132,14 @@ export function ChatInfoDrawer({
   };
 
   return (
-    <aside className="w-full lg:w-80 shrink-0 h-full bg-white dark:bg-[#111A1D] border-l border-slate-200 dark:border-slate-800 flex flex-col animate-settle">
-      <div className="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-        <h3 className="font-display font-semibold text-sm text-slate-900 dark:text-slate-100">
+    <aside className="w-full lg:w-80 shrink-0 h-full bg-white dark:bg-[#0F191B] border-l border-stone-200/80 dark:border-white/[0.07] flex flex-col animate-settle">
+      <div className="px-4 py-3.5 border-b border-stone-200/75 dark:border-white/[0.07] flex items-center justify-between min-h-[64px]">
+        <h3 className="font-display font-bold text-base text-stone-900 dark:text-[#F0F5F4]">
           {chat.type === 'group' ? 'Group info' : 'Chat info'}
         </h3>
         <button
           onClick={onClose}
-          className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500"
+          className="w-8 h-8 rounded-full hover:bg-stone-100 dark:hover:bg-white/[0.07] flex items-center justify-center text-stone-500 dark:text-[#96ABA8] cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -147,33 +147,33 @@ export function ChatInfoDrawer({
 
       {/* Tabs */}
       <div className="px-4 pt-3">
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-stone-100/90 dark:bg-white/[0.05]">
           <button
             onClick={() => setTab('overview')}
-            className={`py-1.5 text-xs font-medium rounded-lg ${
+            className={`py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer ${
               tab === 'overview'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-[#162629] text-stone-900 dark:text-white shadow-xs'
+                : 'text-stone-600 dark:text-[#8CA09D]'
             }`}
           >
             Info
           </button>
           <button
             onClick={() => setTab('media')}
-            className={`py-1.5 text-xs font-medium rounded-lg ${
+            className={`py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer ${
               tab === 'media'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-[#162629] text-stone-900 dark:text-white shadow-xs'
+                : 'text-stone-600 dark:text-[#8CA09D]'
             }`}
           >
             Media ({photoMessages.length + fileMessages.length})
           </button>
           <button
             onClick={() => setTab('starred')}
-            className={`py-1.5 text-xs font-medium rounded-lg ${
+            className={`py-1.5 text-xs font-medium rounded-lg transition-all cursor-pointer ${
               tab === 'starred'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-[#162629] text-stone-900 dark:text-white shadow-xs'
+                : 'text-stone-600 dark:text-[#8CA09D]'
             }`}
           >
             Starred ({starredMessages.length})

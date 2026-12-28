@@ -224,13 +224,13 @@ export function StatusView({
     f === 'display' ? 'font-display font-semibold' : f === 'mono' ? 'font-mono' : 'font-sans';
 
   return (
-    <div className="h-full flex flex-col bg-white dark:bg-[#111A1D]">
-      <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+    <div className="h-full flex flex-col bg-white dark:bg-[#0F191B]">
+      <div className="px-5 py-4 border-b border-stone-200/75 dark:border-white/[0.07] flex items-center justify-between">
         <div>
-          <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+          <h2 className="font-display text-[20px] font-bold tracking-tight text-stone-900 dark:text-[#F0F5F4]">
             Status
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-stone-500 dark:text-[#8CA09D]">
             Disappears after 24 hours
           </p>
         </div>
@@ -241,7 +241,7 @@ export function StatusView({
           }}
           disabled={Boolean(disabledPostingReason)}
           title={disabledPostingReason || 'New status update'}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium transition-colors"
+          className="vaarta-brand-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium transition-all vaarta-press cursor-pointer whitespace-nowrap"
         >
           <Plus className="w-4 h-4" />
           New update
@@ -350,11 +350,11 @@ export function StatusView({
             Recent updates
           </p>
           {othersGrouped.length === 0 ? (
-            <div className="px-3 py-8 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
-              <p className="text-sm text-slate-600 dark:text-slate-400">
+            <div className="px-4 py-10 text-center rounded-2xl border border-dashed border-stone-300/80 dark:border-white/10 bg-stone-50/50 dark:bg-white/[0.02]">
+              <p className="text-sm font-medium text-stone-700 dark:text-[#C5D2D0]">
                 No updates from contacts right now.
               </p>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+              <p className="text-xs text-stone-400 dark:text-[#7E9491] mt-1 leading-relaxed">
                 When people on Vaarta post a 24-hour status, it appears here.
               </p>
             </div>
